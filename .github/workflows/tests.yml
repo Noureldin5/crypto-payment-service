@@ -1,0 +1,44 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  unit-and-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt -r e2e/requirements-e2e.txt
+
+      - name: Unit + API tests
+        run: pytest -q
+
+      - name: Start app (mock wallet, embedded ABC)
+        env:
+          WALLET_BACKEND: memory
+          EMBED_ABC: "true"
+          ABC_BASE_URL: http://127.0.0.1:8000/abc
+          DATABASE_URL: sqlite:///./ci.db
+        run: |
+          nohup uvicorn app.main:app --port 8000 > app.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:8000/health && break; sleep 1; done
+
+      - name: Selenium E2E tests
+        env:
+          E2E_BASE_URL: http://localhost:8000
+        run: pytest e2e -v --html=e2e/reports/report.html --self-contained-html
+
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          path: e2e/reports/

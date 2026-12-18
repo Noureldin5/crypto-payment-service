@@ -13,7 +13,11 @@ Shop ──POST /payments──▶ Payment Service ──▶ 1. Bitcoin Core: do
 
 - Requirements: [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md)
 - Architecture, SOLID and defense Q&A: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+- **Test strategy:** [`docs/TEST_STRATEGY.md`](docs/TEST_STRATEGY.md) · **Test cases:** [`docs/TEST_CASES.md`](docs/TEST_CASES.md) · **Selenium tests:** [`e2e/`](e2e)
 - Diagrams (PNG + PlantUML source): [`docs/diagrams/`](docs/diagrams)
+- **Dashboard:** open `/` in the browser (e.g. http://localhost:8000/) to create payments and watch their status live. Swagger is at `/docs`.
+
+![Dashboard](docs/dashboard.png)
 
 | Context | State |
 |---|---|
@@ -27,7 +31,7 @@ Shop ──POST /payments──▶ Payment Service ──▶ 1. Bitcoin Core: do
 cd crypto-payment-service
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt pytest
-pytest -q            # expect: 25 passed
+pytest -q            # expect: 27 passed
 ```
 
 ## Step 2: Run everything locally with Docker (10 min)
@@ -102,6 +106,62 @@ gh repo create crypto-payment-service --public --source=. --push
    ```
    Swagger: `http://YOUR_IP:8000/docs`
 
+## Step 4b: Free deploy on Render (no server, no Docker on your side)
+
+`Dockerfile.single` packs **Bitcoin Core + ABC mock + API into one container** (same code, different packaging) so it runs on Render's free tier.
+
+1. Push the repo to GitHub (Step 3).
+2. Go to **render.com**, sign up with GitHub, then **New + → Web Service** and pick the `crypto-payment-service` repo.
+3. Settings:
+   - Language: **Docker**
+   - Branch: `main`
+   - Dockerfile Path: `./Dockerfile.single` (under *Advanced*)
+   - Instance type: **Free**
+   - Health Check Path: `/health` (under *Advanced*)
+4. Click **Create Web Service**. The first build takes about 5 minutes; when the logs show `starting API`, it's live.
+5. Test from your laptop: `./scripts/demo.sh https://YOUR-APP.onrender.com`, or open `https://YOUR-APP.onrender.com/docs`.
+
+Free-tier notes:
+- The service **sleeps after 15 min idle** and wakes in about 1 minute. Open `/health` 2–3 minutes before the defense.
+- Every wake-up is a fresh start: the test blockchain is re-created and funded, and the payment history resets.
+- If Bitcoin Core is too heavy for the free instance (512 MB), add the env var `WALLET_BACKEND=memory` in Render, under **Environment**, to use the mock wallet.
+
+## Step 4c: Deploy on Railway (free plan, no card)
+
+`railway.json` already tells Railway to build `Dockerfile.single` and health-check `/health`.
+
+1. Push to GitHub. On **railway.com**, sign in with GitHub, then **New Project → Deploy from GitHub repo** and pick `crypto-payment-service`.
+2. Wait for the build (~5 min). In the service, open **Settings → Networking → Generate Domain**.
+3. Open `https://YOUR-APP.up.railway.app/` (dashboard) or `/docs`.
+4. Optional: in **Variables**, set `CALLER_API_KEYS`, `BTC_RPC_PASSWORD`, or `WALLET_BACKEND=memory` if the free instance runs out of memory.
+
+Free-plan services sleep when idle and wake on the next request; open the URL a minute before you present.
+
+## Step 5: Selenium end-to-end tests (final project)
+
+The Selenium suite drives the dashboard in Chrome and tests the whole **payment sequence flow**:
+success, each failure branch, API key, validation, live refresh, idempotency and counters (11 test cases, 13 runs).
+
+```bash
+pip install -r e2e/requirements-e2e.txt        # selenium, pytest, pytest-html, httpx
+# the app must be running (docker compose up -d), then:
+pytest e2e -v                                   # headless Chrome against http://localhost:8000
+E2E_HEADLESS=0 pytest e2e -v                    # watch the browser click through
+E2E_BASE_URL=http://localhost:8090 pytest e2e   # if your API runs on another port
+E2E_BASE_URL=https://YOUR-APP.up.railway.app pytest e2e   # test the deployed version
+pytest e2e --html=e2e/reports/report.html --self-contained-html   # HTML report for the defense
+```
+Selenium Manager downloads the matching ChromeDriver automatically; you only need Google Chrome or Chromium installed.
+
+```
+e2e/
+  conftest.py              driver setup, config, screenshot on failure
+  pages/dashboard_page.py  Page Object (all locators + actions)
+  test_payment_flow.py     test cases TC-01 … TC-11
+```
+`pytest` with no path still runs only the fast unit/API tests (`pytest.ini`).
+GitHub Actions runs both on every push (`.github/workflows/tests.yml`).
+
 ## Configuration (`.env`)
 | Variable | Meaning |
 |---|---|
@@ -121,6 +181,7 @@ gh repo create crypto-payment-service --public --source=. --push
 ## Project structure
 ```
 app/
+  web/            index.html (merchant dashboard, plain HTML + JS)
   api/            routes.py, schemas.py         (HTTP layer)
   services/       payment_service.py            (the 4-step flow)
   domain/         models.py (Payment + state machine), exceptions.py
@@ -131,6 +192,7 @@ app/
 abc_service/      mock ABC client-data service
 bitcoind/         Bitcoin Core Docker image
 scripts/          seed_regtest.py, demo.sh
-tests/            25 tests (service, Bitcoin adapter, API)
+tests/            27 unit/API tests
+e2e/              Selenium UI tests (page object + 13 test runs)
 docs/             requirements, architecture/SOLID, diagrams
 ```

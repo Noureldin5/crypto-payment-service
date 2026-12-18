@@ -39,3 +39,11 @@ class PaymentResponse(BaseModel):
             tx_id=p.tx_id, confirmations=p.confirmations, caller_service=p.caller_service,
             description=p.description, created_at=p.created_at, updated_at=p.updated_at,
         )
+
+
+class PaymentSummary(BaseModel):
+    total: int
+    success: int
+    failed: int
+    processing: int
+    collected: Decimal

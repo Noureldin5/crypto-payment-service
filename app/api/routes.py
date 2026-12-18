@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Response, status
 
-from app.api.schemas import CreatePaymentRequest, PaymentResponse
+from app.api.schemas import CreatePaymentRequest, PaymentResponse, PaymentSummary
 from app.container import get_payment_service, get_settings
 from app.domain.exceptions import PaymentNotFound
 from app.domain.models import PaymentStatus
@@ -42,6 +42,15 @@ def create_payment(
     if payment.status == PaymentStatus.FAILED:
         response.status_code = status.HTTP_402_PAYMENT_REQUIRED
     return PaymentResponse.from_domain(payment)
+
+
+@router.get("/payments/summary", response_model=PaymentSummary, tags=["payments"])
+def payments_summary(
+    _: str = Depends(authenticate_caller),
+    service: PaymentService = Depends(get_payment_service),
+):
+    """Counters over all payments (used by the dashboard)."""
+    return service.summary()
 
 
 @router.get("/payments/{payment_id}", response_model=PaymentResponse, tags=["payments"])

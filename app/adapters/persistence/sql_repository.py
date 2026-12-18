@@ -5,7 +5,7 @@ from datetime import datetime
 from decimal import Decimal
 
 from sqlalchemy import (
-    DateTime, Integer, Numeric, String, UniqueConstraint, create_engine, select,
+    DateTime, Integer, Numeric, String, UniqueConstraint, create_engine, func, select,
 )
 from sqlalchemy.pool import StaticPool
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
@@ -92,3 +92,17 @@ class SqlPaymentRepository(PaymentRepository):
         with Session(self.engine) as s:
             rows = s.scalars(select(PaymentRow).order_by(PaymentRow.created_at.desc()).limit(limit))
             return [_to_domain(r) for r in rows]
+
+    def summary(self) -> dict:
+        with Session(self.engine) as s:
+            counts = dict(s.execute(
+                select(PaymentRow.status, func.count()).group_by(PaymentRow.status)).all())
+            collected = s.scalar(select(func.coalesce(func.sum(PaymentRow.amount), 0))
+                                 .where(PaymentRow.status == PaymentStatus.SUCCESS.value))
+        return {
+            "total": sum(counts.values()),
+            "success": counts.get(PaymentStatus.SUCCESS.value, 0),
+            "failed": counts.get(PaymentStatus.FAILED.value, 0),
+            "processing": counts.get(PaymentStatus.PROCESSING.value, 0),
+            "collected": Decimal(str(collected)),
+        }

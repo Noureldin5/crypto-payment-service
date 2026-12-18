@@ -18,3 +18,7 @@ class PaymentRepository(ABC):
 
     @abstractmethod
     def list_recent(self, limit: int = 50) -> list[Payment]: ...
+
+    @abstractmethod
+    def summary(self) -> dict:
+        """Totals over ALL payments: total, success, failed, collected."""

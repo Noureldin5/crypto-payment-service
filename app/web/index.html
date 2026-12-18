@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CryptoPay Dashboard</title>
+<style>
+  :root {
+    --bg: #0f1220; --panel: #171b2e; --panel2: #1e2340; --line: #2a3054;
+    --text: #e8eaf6; --muted: #8b90b5; --accent: #7c5cff; --accent2: #5b3df5;
+    --ok: #22c55e; --warn: #f59e0b; --bad: #ef4444; --info: #38bdf8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+         background: var(--bg); color: var(--text); font-size: 14px; }
+  header { display: flex; align-items: center; justify-content: space-between;
+           padding: 16px 28px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  .brand { font-weight: 700; font-size: 18px; letter-spacing: .2px; }
+  .brand span { color: var(--accent); }
+  .health { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+  .dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .dot.bad { background: var(--bad); }
+  main { max-width: 1180px; margin: 24px auto; padding: 0 20px; display: grid;
+         grid-template-columns: 360px 1fr; gap: 20px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+  h2 { font-size: 15px; margin: 0 0 16px; font-weight: 600; }
+  label { display: block; color: var(--muted); font-size: 12px; margin: 12px 0 6px; }
+  input, select { width: 100%; padding: 10px 12px; background: var(--panel2); color: var(--text);
+                  border: 1px solid var(--line); border-radius: 8px; font-size: 14px; }
+  input:focus, select:focus { outline: none; border-color: var(--accent); }
+  button { width: 100%; margin-top: 18px; padding: 11px; border: 0; border-radius: 8px; cursor: pointer;
+           background: linear-gradient(135deg, var(--accent), var(--accent2)); color: white;
+           font-weight: 600; font-size: 14px; }
+  button:disabled { opacity: .6; cursor: wait; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .result { margin-top: 18px; display: none; }
+  .steps { list-style: none; padding: 0; margin: 14px 0 0; }
+  .steps li { display: flex; align-items: center; gap: 10px; padding: 7px 0; color: var(--muted); }
+  .steps .ic { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+               font-size: 12px; border: 1px solid var(--line); flex: none; }
+  .steps li.done { color: var(--text); } .steps li.done .ic { background: var(--ok); border-color: var(--ok); color: #fff; }
+  .steps li.fail { color: var(--bad); } .steps li.fail .ic { background: var(--bad); border-color: var(--bad); color: #fff; }
+  .steps li.wait { color: var(--warn); } .steps li.wait .ic { border-color: var(--warn); color: var(--warn); }
+  .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+  .b-SUCCESS { background: rgba(34,197,94,.15); color: var(--ok); }
+  .b-FAILED { background: rgba(239,68,68,.15); color: var(--bad); }
+  .b-PROCESSING { background: rgba(245,158,11,.15); color: var(--warn); }
+  .b-other { background: rgba(56,189,248,.15); color: var(--info); }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+  .stat { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .stat .v { font-size: 22px; font-weight: 700; margin-top: 4px; }
+  .stat .k { color: var(--muted); font-size: 12px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; }
+  td.mono, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  .muted { color: var(--muted); }
+  .tablewrap { overflow-x: auto; }
+  .row-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .row-top h2 { margin: 0; }
+  .err { color: var(--bad); margin-top: 10px; font-size: 13px; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Crypto<span>Pay</span> <span class="muted" style="font-weight:400;font-size:13px">· merchant dashboard</span></div>
+  <div class="health"><div class="dot" id="healthDot"></div><span id="healthText">checking…</span> · <a href="/docs" target="_blank">API docs</a></div>
+</header>
+
+<main>
+  <section class="card">
+    <h2>New payment</h2>
+    <form id="payForm">
+      <label>Merchant API key (X-API-Key)</label>
+      <input id="apiKey" value="shop-secret" autocomplete="off">
+      <label>Client</label>
+      <select id="client">
+        <option value="1">Client 1: Aibek (5 BTC, active)</option>
+        <option value="2">Client 2: Aliya (0.1 BTC, active)</option>
+        <option value="3">Client 3: blocked in ABC</option>
+        <option value="4">Client 4: has no wallet</option>
+      </select>
+      <label>Amount (BTC)</label>
+      <input id="amount" type="number" step="0.00000001" min="0.00000001" value="0.5" required>
+      <label>Description</label>
+      <input id="desc" value="Order #1042" maxlength="255">
+      <button id="payBtn" type="submit">Charge client</button>
+      <div class="err" id="formErr"></div>
+    </form>
+
+    <div class="result" id="result">
+      <div class="row-top" style="margin-top:8px">
+        <h2>Payment flow</h2><span class="badge" id="resBadge"></span>
+      </div>
+      <ul class="steps" id="steps"></ul>
+      <div class="hint mono" id="resMeta" data-testid="result-meta"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="stats">
+      <div class="stat"><div class="k">Total payments</div><div class="v" id="sTotal">0</div></div>
+      <div class="stat"><div class="k">Successful</div><div class="v" id="sOk" style="color:var(--ok)">0</div></div>
+      <div class="stat"><div class="k">Failed</div><div class="v" id="sBad" style="color:var(--bad)">0</div></div>
+      <div class="stat"><div class="k">Collected (BTC)</div><div class="v" id="sSum">0</div></div>
+    </div>
+    <div class="card">
+      <div class="row-top"><h2>Recent payments</h2><span class="hint">auto-refresh every 5s</span></div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Time</th><th>Client</th><th>Amount</th><th>Status</th><th>Reason</th><th>Conf.</th><th>Tx</th></tr></thead>
+          <tbody id="rows"><tr><td colspan="7" class="muted">No payments yet</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const headers = () => ({ "X-API-Key": $("apiKey").value.trim(), "Content-Type": "application/json" });
+
+// The 4 steps of the assignment + confirmation, matching the state diagram
+const STEPS = [
+  { key: "WALLET_FOUND",    label: "1. Client has a wallet",        fails: ["WALLET_NOT_FOUND"] },
+  { key: "CLIENT_VERIFIED", label: "2. Client data from ABC",       fails: ["CLIENT_NOT_FOUND", "CLIENT_BLOCKED", "CLIENT_SERVICE_UNAVAILABLE"] },
+  { key: "FUNDS_CONFIRMED", label: "3. Enough balance",             fails: ["INSUFFICIENT_FUNDS"] },
+  { key: "PROCESSING",      label: "4. Transfer sent to merchant",  fails: ["WALLET_ERROR"] },
+  { key: "SUCCESS",         label: "5. Confirmed on blockchain",    fails: ["TRANSACTION_REJECTED"] },
+];
+const ORDER = ["CREATED", "WALLET_FOUND", "CLIENT_VERIFIED", "FUNDS_CONFIRMED", "PROCESSING", "SUCCESS"];
+
+function badge(status) {
+  const cls = ["SUCCESS", "FAILED", "PROCESSING"].includes(status) ? "b-" + status : "b-other";
+  return `<span class="badge ${cls}">${esc(status)}</span>`;
+}
+
+function renderSteps(p) {
+  const reached = ORDER.indexOf(p.status);
+  let failedAt = -1;
+  if (p.status === "FAILED") failedAt = STEPS.findIndex(s => s.fails.includes(p.failure_reason));
+  $("steps").innerHTML = STEPS.map((s, i) => {
+    let cls = "", ic = i + 1;
+    if (p.status === "FAILED") {
+      if (i < failedAt) { cls = "done"; ic = "✓"; }
+      else if (i === failedAt) { cls = "fail"; ic = "✕"; }
+    } else if (ORDER.indexOf(s.key) <= reached) { cls = "done"; ic = "✓"; }
+    else if (p.status === "PROCESSING" && s.key === "SUCCESS") { cls = "wait"; ic = "…"; }
+    const extra = (cls === "fail") ? ` (${esc(p.failure_reason)})` : "";
+    const state = cls || "pending";
+    return `<li class="${cls}" data-testid="step" data-step="${i + 1}" data-state="${state}"><span class="ic">${ic}</span>${esc(s.label)}${extra}</li>`;
+  }).join("");
+  $("resBadge").outerHTML = `<span class="badge ${badge(p.status).match(/b-\w+/)[0]}" id="resBadge" data-testid="result-status" data-payment-id="${esc(p.id)}">${esc(p.status)}</span>`;
+  $("resMeta").innerHTML = `id: ${esc(p.id)}` + (p.tx_id ? `<br>tx: ${esc(p.tx_id)}` : "") +
+                           (p.tx_id ? `<br>confirmations: ${esc(p.confirmations)}` : "");
+  $("result").style.display = "block";
+}
+
+let current = null;
+
+$("payForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("formErr").textContent = "";
+  $("payBtn").disabled = true;
+  try {
+    const res = await fetch("/payments", {
+      method: "POST",
+      headers: { ...headers(), "Idempotency-Key": crypto.randomUUID() },
+      body: JSON.stringify({ client_id: $("client").value, amount: $("amount").value, description: $("desc").value || null }),
+    });
+    const body = await res.json();
+    if (res.status === 401) throw new Error("Invalid API key");
+    if (res.status === 422) throw new Error("Invalid input: " + (body.detail?.[0]?.msg || "check the amount"));
+    current = body;
+    renderSteps(body);
+    loadPayments();
+  } catch (err) {
+    $("formErr").textContent = err.message;
+  } finally {
+    $("payBtn").disabled = false;
+  }
+});
+
+async function loadPayments() {
+  try {
+    const res = await fetch("/payments?limit=50", { headers: headers() });
+    if (!res.ok) return;
+    let list = await res.json();
+    // PROCESSING payments: GET them individually so the service checks confirmations
+    const pending = list.filter(p => p.status === "PROCESSING");
+    if (pending.length) {
+      const fresh = await Promise.all(pending.map(p =>
+        fetch("/payments/" + p.id, { headers: headers() }).then(r => r.json())));
+      const byId = Object.fromEntries(fresh.map(p => [p.id, p]));
+      list = list.map(p => byId[p.id] || p);
+    }
+    if (current) { const c = list.find(p => p.id === current.id); if (c) { current = c; renderSteps(c); } }
+
+    // Counters come from the server so they cover ALL payments, not just the 50 shown
+    const sumRes = await fetch("/payments/summary", { headers: headers() });
+    if (sumRes.ok) {
+      const st = await sumRes.json();
+      $("sTotal").textContent = st.total;
+      $("sOk").textContent = st.success;
+      $("sBad").textContent = st.failed;
+      $("sSum").textContent = String(Number(st.collected));
+    }
+
+    $("rows").innerHTML = list.length ? list.map(p => `
+      <tr data-testid="payment-row" data-payment-id="${esc(p.id)}" data-status="${esc(p.status)}">
+        <td class="muted">${esc(new Date(p.created_at.endsWith("Z") || p.created_at.includes("+") ? p.created_at : p.created_at + "Z").toLocaleTimeString())}</td>
+        <td data-col="client">${esc(p.client_id)}</td>
+        <td class="mono" data-col="amount">${esc(Number(p.amount))} BTC</td>
+        <td data-col="status">${badge(p.status)}</td>
+        <td class="muted" data-col="reason">${esc(p.failure_reason || "")}</td>
+        <td>${p.tx_id ? esc(p.confirmations) : ""}</td>
+        <td class="mono muted" title="${esc(p.tx_id || "")}">${p.tx_id ? esc(p.tx_id.slice(0, 10)) + "…" : ""}</td>
+      </tr>`).join("") : `<tr><td colspan="7" class="muted">No payments yet</td></tr>`;
+  } catch (_) { /* network blip, try again next tick */ }
+}
+
+async function checkHealth() {
+  try {
+    const ok = (await fetch("/health")).ok;
+    $("healthDot").className = "dot " + (ok ? "ok" : "bad");
+    $("healthText").textContent = ok ? "API online" : "API error";
+  } catch (_) {
+    $("healthDot").className = "dot bad"; $("healthText").textContent = "API offline";
+  }
+}
+
+checkHealth(); loadPayments();
+setInterval(() => { checkHealth(); loadPayments(); }, 5000);
+</script>
+</body>
+</html>

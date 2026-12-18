@@ -81,6 +81,9 @@ class PaymentService:
     def list_payments(self, limit: int = 50) -> list[Payment]:
         return self.repository.list_recent(limit)
 
+    def summary(self) -> dict:
+        return self.repository.summary()
+
     def refresh_confirmations(self, payment: Payment) -> Payment:
         """PROCESSING -> SUCCESS once the blockchain has confirmed the transaction."""
         try:

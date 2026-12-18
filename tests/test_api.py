@@ -54,3 +54,16 @@ def test_unknown_payment(client):
 def test_list(client):
     client.post("/payments", json={"client_id": "1", "amount": "0.1"}, headers=H)
     assert len(client.get("/payments", headers=H).json()) == 1
+
+
+def test_dashboard(client):
+    r = client.get("/")
+    assert r.status_code == 200 and "CryptoPay" in r.text
+
+
+def test_summary_counts_all_payments(client):
+    for c, amt in [("1", "0.5"), ("2", "1"), ("4", "0.1")]:
+        client.post("/payments", json={"client_id": c, "amount": amt}, headers=H)
+    s = client.get("/payments/summary", headers=H).json()
+    assert s["total"] == 3 and s["success"] == 1 and s["failed"] == 2
+    assert float(s["collected"]) == 0.5
