@@ -62,6 +62,23 @@
   .row-top h2 { margin: 0; }
   .err { color: var(--bad); margin-top: 10px; font-size: 13px; }
   a { color: var(--accent); }
+  .filters { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+  .filters select { width: auto; padding: 7px 10px; font-size: 13px; }
+  .filters .count { margin-left: auto; margin-top: 0; }
+  .btn-sm { width: auto; margin: 0; padding: 7px 12px; font-size: 13px; background: var(--panel2);
+            border: 1px solid var(--line); color: var(--text); font-weight: 500; }
+  tbody tr[data-testid="payment-row"] { cursor: pointer; }
+  tbody tr[data-testid="payment-row"]:hover td { background: var(--panel2); }
+  .overlay { position: fixed; inset: 0; background: rgba(5,7,15,.6); display: none; z-index: 10; }
+  .overlay.open { display: block; }
+  .drawer { position: fixed; top: 0; right: 0; height: 100%; width: min(460px, 100%); background: var(--panel);
+            border-left: 1px solid var(--line); padding: 22px; overflow-y: auto; z-index: 11;
+            transform: translateX(100%); transition: transform .2s ease; visibility: hidden; }
+  .drawer.open { transform: none; visibility: visible; }
+  .drawer dl { display: grid; grid-template-columns: 120px 1fr; gap: 10px 12px; margin: 18px 0 0; }
+  .drawer dt { color: var(--muted); font-size: 12px; }
+  .drawer dd { margin: 0; word-break: break-all; }
+  .drawer h3 { font-size: 13px; font-weight: 600; margin: 22px 0 0; color: var(--muted); }
 </style>
 </head>
 <body>
@@ -108,7 +125,24 @@
       <div class="stat"><div class="k">Collected (BTC)</div><div class="v" id="sSum">0</div></div>
     </div>
     <div class="card">
-      <div class="row-top"><h2>Recent payments</h2><span class="hint">auto-refresh every 5s</span></div>
+      <div class="row-top"><h2>Recent payments</h2><span class="hint">auto-refresh every 5s · click a row for details</span></div>
+      <div class="filters">
+        <select id="fStatus" data-testid="filter-status" aria-label="Filter by status">
+          <option value="">All statuses</option>
+          <option value="SUCCESS">SUCCESS</option>
+          <option value="PROCESSING">PROCESSING</option>
+          <option value="FAILED">FAILED</option>
+        </select>
+        <select id="fClient" data-testid="filter-client" aria-label="Filter by client">
+          <option value="">All clients</option>
+          <option value="1">Client 1</option>
+          <option value="2">Client 2</option>
+          <option value="3">Client 3</option>
+          <option value="4">Client 4</option>
+        </select>
+        <button type="button" class="btn-sm" id="fClear" data-testid="filter-clear">Clear</button>
+        <span class="hint count" id="fCount" data-testid="filter-count"></span>
+      </div>
       <div class="tablewrap">
         <table>
           <thead><tr><th>Time</th><th>Client</th><th>Amount</th><th>Status</th><th>Reason</th><th>Conf.</th><th>Tx</th></tr></thead>
@@ -118,6 +152,18 @@
     </div>
   </section>
 </main>
+
+<div class="overlay" id="overlay"></div>
+<aside class="drawer" id="detail" data-testid="detail" aria-hidden="true" role="dialog" aria-label="Payment details">
+  <div class="row-top">
+    <h2>Payment details</h2>
+    <button type="button" class="btn-sm" id="detailClose" data-testid="detail-close">Close</button>
+  </div>
+  <span id="detailBadge"></span>
+  <dl id="detailFields"></dl>
+  <h3>Flow</h3>
+  <ul class="steps" id="detailSteps"></ul>
+</aside>
 
 <script>
 const $ = (id) => document.getElementById(id);
@@ -139,11 +185,13 @@ function badge(status) {
   return `<span class="badge ${cls}">${esc(status)}</span>`;
 }
 
-function renderSteps(p) {
+// Step list HTML for a payment. testid differs so the result panel and the
+// detail drawer can be told apart by tests ("step" vs "detail-step").
+function stepsHtml(p, testid) {
   const reached = ORDER.indexOf(p.status);
   let failedAt = -1;
   if (p.status === "FAILED") failedAt = STEPS.findIndex(s => s.fails.includes(p.failure_reason));
-  $("steps").innerHTML = STEPS.map((s, i) => {
+  return STEPS.map((s, i) => {
     let cls = "", ic = i + 1;
     if (p.status === "FAILED") {
       if (i < failedAt) { cls = "done"; ic = "✓"; }
@@ -152,8 +200,12 @@ function renderSteps(p) {
     else if (p.status === "PROCESSING" && s.key === "SUCCESS") { cls = "wait"; ic = "…"; }
     const extra = (cls === "fail") ? ` (${esc(p.failure_reason)})` : "";
     const state = cls || "pending";
-    return `<li class="${cls}" data-testid="step" data-step="${i + 1}" data-state="${state}"><span class="ic">${ic}</span>${esc(s.label)}${extra}</li>`;
+    return `<li class="${cls}" data-testid="${testid}" data-step="${i + 1}" data-state="${state}"><span class="ic">${ic}</span>${esc(s.label)}${extra}</li>`;
   }).join("");
+}
+
+function renderSteps(p) {
+  $("steps").innerHTML = stepsHtml(p, "step");
   $("resBadge").outerHTML = `<span class="badge ${badge(p.status).match(/b-\w+/)[0]}" id="resBadge" data-testid="result-status" data-payment-id="${esc(p.id)}">${esc(p.status)}</span>`;
   $("resMeta").innerHTML = `id: ${esc(p.id)}` + (p.tx_id ? `<br>tx: ${esc(p.tx_id)}` : "") +
                            (p.tx_id ? `<br>confirmations: ${esc(p.confirmations)}` : "");
@@ -187,7 +239,11 @@ $("payForm").addEventListener("submit", async (e) => {
 
 async function loadPayments() {
   try {
-    const res = await fetch("/payments?limit=50", { headers: headers() });
+    const q = new URLSearchParams({ limit: "50" });
+    if ($("fStatus").value) q.set("status", $("fStatus").value);
+    if ($("fClient").value) q.set("client_id", $("fClient").value);
+    const filtered = q.has("status") || q.has("client_id");
+    const res = await fetch("/payments?" + q, { headers: headers() });
     if (!res.ok) return;
     let list = await res.json();
     // PROCESSING payments: GET them individually so the service checks confirmations
@@ -219,9 +275,59 @@ async function loadPayments() {
         <td class="muted" data-col="reason">${esc(p.failure_reason || "")}</td>
         <td>${p.tx_id ? esc(p.confirmations) : ""}</td>
         <td class="mono muted" title="${esc(p.tx_id || "")}">${p.tx_id ? esc(p.tx_id.slice(0, 10)) + "…" : ""}</td>
-      </tr>`).join("") : `<tr><td colspan="7" class="muted">No payments yet</td></tr>`;
+      </tr>`).join("") : `<tr><td colspan="7" class="muted">${filtered ? "No payments match these filters" : "No payments yet"}</td></tr>`;
+    $("fCount").textContent = filtered ? `${list.length} shown (filtered)` : "";
+    if (openId) { const d = list.find(p => p.id === openId); if (d) renderDetail(d); }
   } catch (_) { /* network blip, try again next tick */ }
 }
+
+// ---- filters ----
+["fStatus", "fClient"].forEach(id => $(id).addEventListener("change", loadPayments));
+$("fClear").addEventListener("click", () => { $("fStatus").value = ""; $("fClient").value = ""; loadPayments(); });
+
+// ---- detail drawer ----
+let openId = null;
+const fmtTime = (s) => s ? new Date(s.endsWith("Z") || s.includes("+") ? s : s + "Z").toLocaleString() : "";
+
+function renderDetail(p) {
+  const fields = [
+    ["Payment id", p.id], ["Client", p.client_id], ["Amount", `${Number(p.amount)} ${p.currency}`],
+    ["Failure reason", p.failure_reason || "—"], ["Description", p.description || "—"],
+    ["Caller service", p.caller_service], ["Transaction id", p.tx_id || "—"],
+    ["Confirmations", p.tx_id ? p.confirmations : "—"],
+    ["Created", fmtTime(p.created_at)], ["Updated", fmtTime(p.updated_at)],
+  ];
+  $("detailBadge").innerHTML = badge(p.status).replace("<span ", `<span data-testid="detail-status" `);
+  $("detailFields").innerHTML = fields.map(([k, v]) =>
+    `<dt>${esc(k)}</dt><dd class="${k.endsWith("id") ? "mono" : ""}" data-field="${esc(k)}">${esc(v)}</dd>`).join("");
+  $("detailSteps").innerHTML = stepsHtml(p, "detail-step");
+  $("detail").dataset.paymentId = p.id;
+}
+
+async function openDetail(id) {
+  // GET (not the cached row) so a PROCESSING payment gets its confirmations refreshed
+  const res = await fetch("/payments/" + encodeURIComponent(id), { headers: headers() });
+  if (!res.ok) return;
+  openId = id;
+  renderDetail(await res.json());
+  $("detail").classList.add("open"); $("overlay").classList.add("open");
+  $("detail").setAttribute("aria-hidden", "false");
+  $("detailClose").focus();
+}
+
+function closeDetail() {
+  openId = null;
+  $("detail").classList.remove("open"); $("overlay").classList.remove("open");
+  $("detail").setAttribute("aria-hidden", "true");
+}
+
+$("rows").addEventListener("click", (e) => {
+  const tr = e.target.closest("tr[data-payment-id]");
+  if (tr) openDetail(tr.dataset.paymentId);
+});
+$("detailClose").addEventListener("click", closeDetail);
+$("overlay").addEventListener("click", closeDetail);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && openId) closeDetail(); });
 
 async function checkHealth() {
   try {

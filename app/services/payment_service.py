@@ -78,8 +78,9 @@ class PaymentService:
             self.refresh_confirmations(payment)
         return payment
 
-    def list_payments(self, limit: int = 50) -> list[Payment]:
-        return self.repository.list_recent(limit)
+    def list_payments(self, limit: int = 50, status: PaymentStatus | None = None,
+                      client_id: str | None = None) -> list[Payment]:
+        return self.repository.list_recent(limit, status=status, client_id=client_id)
 
     def summary(self) -> dict:
         return self.repository.summary()

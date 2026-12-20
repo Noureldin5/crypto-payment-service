@@ -88,9 +88,15 @@ class SqlPaymentRepository(PaymentRepository):
                 PaymentRow.caller_service == caller_service, PaymentRow.idempotency_key == key))
             return _to_domain(row) if row else None
 
-    def list_recent(self, limit: int = 50) -> list[Payment]:
+    def list_recent(self, limit: int = 50, status: PaymentStatus | None = None,
+                    client_id: str | None = None) -> list[Payment]:
+        query = select(PaymentRow)
+        if status is not None:
+            query = query.where(PaymentRow.status == status.value)
+        if client_id:
+            query = query.where(PaymentRow.client_id == client_id)
         with Session(self.engine) as s:
-            rows = s.scalars(select(PaymentRow).order_by(PaymentRow.created_at.desc()).limit(limit))
+            rows = s.scalars(query.order_by(PaymentRow.created_at.desc()).limit(limit))
             return [_to_domain(r) for r in rows]
 
     def summary(self) -> dict:

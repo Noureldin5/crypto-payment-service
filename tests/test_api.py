@@ -56,6 +56,16 @@ def test_list(client):
     assert len(client.get("/payments", headers=H).json()) == 1
 
 
+def test_list_filters(client):
+    for c, amt in [("1", "0.5"), ("1", "0.2"), ("2", "1"), ("4", "0.1")]:
+        client.post("/payments", json={"client_id": c, "amount": amt}, headers=H)
+    failed = client.get("/payments?status=FAILED", headers=H).json()
+    assert {p["client_id"] for p in failed} == {"2", "4"}
+    assert len(client.get("/payments?client_id=1", headers=H).json()) == 2
+    assert client.get("/payments?client_id=1&status=FAILED", headers=H).json() == []
+    assert client.get("/payments?status=BOGUS", headers=H).status_code == 422
+
+
 def test_dashboard(client):
     r = client.get("/")
     assert r.status_code == 200 and "CryptoPay" in r.text

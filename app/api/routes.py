@@ -68,7 +68,11 @@ def get_payment(
 @router.get("/payments", response_model=list[PaymentResponse], tags=["payments"])
 def list_payments(
     limit: int = 50,
+    status: PaymentStatus | None = None,
+    client_id: str | None = None,
     _: str = Depends(authenticate_caller),
     service: PaymentService = Depends(get_payment_service),
 ):
-    return [PaymentResponse.from_domain(p) for p in service.list_payments(min(limit, 200))]
+    """Newest first. Optional filters: `?status=FAILED`, `?client_id=2` (combinable)."""
+    payments = service.list_payments(min(limit, 200), status=status, client_id=client_id)
+    return [PaymentResponse.from_domain(p) for p in payments]
