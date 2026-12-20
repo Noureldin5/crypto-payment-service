@@ -3,135 +3,236 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CryptoPay Dashboard</title>
+<meta name="color-scheme" content="dark">
+<title>CryptoPay · Merchant console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
+  /* Graphite ramp + one amber accent. Color lives in status and the flow, not the chrome. */
   :root {
-    --bg: #0f1220; --panel: #171b2e; --panel2: #1e2340; --line: #2a3054;
-    --text: #e8eaf6; --muted: #8b90b5; --accent: #7c5cff; --accent2: #5b3df5;
-    --ok: #22c55e; --warn: #f59e0b; --bad: #ef4444; --info: #38bdf8;
+    --bg-deep: #0f0f10; --bg: #141415; --card: #19191b; --raised: #232325; --raised-2: #2a2a2d;
+    --line: rgba(237,237,237,.08); --line-strong: rgba(237,237,237,.14);
+    --text: #ededed; --text-2: #a1a1a6; --muted: #85858b;
+    --accent: #f2a93b; --accent-press: #e09a2f; --on-accent: #1a1204;
+    --ok: #4cc38a; --bad: #e5484d; --warn: #f2a93b;
+    --ok-bg: rgba(76,195,138,.12); --bad-bg: rgba(229,72,77,.12); --warn-bg: rgba(242,169,59,.12);
+    --sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --ease: cubic-bezier(.22, 1, .36, 1);
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-         background: var(--bg); color: var(--text); font-size: 14px; }
-  header { display: flex; align-items: center; justify-content: space-between;
-           padding: 16px 28px; border-bottom: 1px solid var(--line); background: var(--panel); }
-  .brand { font-weight: 700; font-size: 18px; letter-spacing: .2px; }
-  .brand span { color: var(--accent); }
-  .health { display: flex; align-items: center; gap: 8px; color: var(--muted); }
-  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
-  .dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  html { background: var(--bg); }
+  body { margin: 0; font: 400 14px/20px var(--sans); background: var(--bg); color: var(--text);
+         -webkit-font-smoothing: antialiased; }
+  ::selection { background: rgba(242,169,59,.28); color: var(--text); }
+  * { scrollbar-width: thin; scrollbar-color: var(--raised-2) transparent; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  a { color: var(--text-2); text-decoration: none; transition: color .15s var(--ease); }
+  a:hover { color: var(--text); }
+  svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none;
+          stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ---- header ---- */
+  header { height: 56px; display: flex; align-items: center; justify-content: space-between;
+           padding: 0 32px; background: var(--bg-deep); border-bottom: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 12px; font-size: 18px; font-weight: 600; }
+  .brand .mark { width: 20px; height: 20px; color: var(--accent); }
+  .brand .sub { font-size: 14px; font-weight: 400; color: var(--muted); padding-left: 12px;
+                border-left: 1px solid var(--line-strong); }
+  .health { display: flex; align-items: center; gap: 16px; font-size: 14px; color: var(--text-2); }
+  .health .state { display: flex; align-items: center; gap: 8px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.ok { background: var(--ok); }
   .dot.bad { background: var(--bad); }
-  main { max-width: 1180px; margin: 24px auto; padding: 0 20px; display: grid;
-         grid-template-columns: 360px 1fr; gap: 20px; }
-  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
-  h2 { font-size: 15px; margin: 0 0 16px; font-weight: 600; }
-  label { display: block; color: var(--muted); font-size: 12px; margin: 12px 0 6px; }
-  input, select { width: 100%; padding: 10px 12px; background: var(--panel2); color: var(--text);
-                  border: 1px solid var(--line); border-radius: 8px; font-size: 14px; }
+  .health a { display: flex; align-items: center; gap: 6px; }
+  .health .net { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+
+  /* ---- layout ---- */
+  main { max-width: 1440px; margin: 0 auto; padding: 32px; display: grid;
+         grid-template-columns: 360px minmax(0, 1fr); gap: 24px; align-items: start; }
+  @media (max-width: 960px) { main { grid-template-columns: 1fr; padding: 20px; } header { padding: 0 20px; } }
+  @media (max-width: 600px) { .brand .sub, .health .net { display: none; } .health { gap: 12px; white-space: nowrap; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 24px; }
+  h1, h2 { font-size: 18px; line-height: 24px; margin: 0; font-weight: 500; }
+  .row-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .hint { color: var(--muted); font-size: 12px; line-height: 16px; }
+
+  /* ---- form ---- */
+  label { display: block; color: var(--text-2); font-size: 14px; margin: 16px 0 8px; }
+  form label:first-of-type { margin-top: 0; }
+  input, select { width: 100%; height: 36px; padding: 0 12px; background: var(--raised); color: var(--text);
+                  border: 1px solid var(--line); border-radius: 8px; font: inherit;
+                  transition: border-color .15s var(--ease), background-color .15s var(--ease); }
+  input[type=number], #apiKey { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  input:hover, select:hover { border-color: var(--line-strong); }
   input:focus, select:focus { outline: none; border-color: var(--accent); }
-  button { width: 100%; margin-top: 18px; padding: 11px; border: 0; border-radius: 8px; cursor: pointer;
-           background: linear-gradient(135deg, var(--accent), var(--accent2)); color: white;
-           font-weight: 600; font-size: 14px; }
-  button:disabled { opacity: .6; cursor: wait; }
-  .hint { color: var(--muted); font-size: 12px; margin-top: 6px; }
-  .result { margin-top: 18px; display: none; }
-  .steps { list-style: none; padding: 0; margin: 14px 0 0; }
-  .steps li { display: flex; align-items: center; gap: 10px; padding: 7px 0; color: var(--muted); }
-  .steps .ic { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
-               font-size: 12px; border: 1px solid var(--line); flex: none; }
-  .steps li.done { color: var(--text); } .steps li.done .ic { background: var(--ok); border-color: var(--ok); color: #fff; }
-  .steps li.fail { color: var(--bad); } .steps li.fail .ic { background: var(--bad); border-color: var(--bad); color: #fff; }
-  .steps li.wait { color: var(--warn); } .steps li.wait .ic { border-color: var(--warn); color: var(--warn); }
-  .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; }
-  .b-SUCCESS { background: rgba(34,197,94,.15); color: var(--ok); }
-  .b-FAILED { background: rgba(239,68,68,.15); color: var(--bad); }
-  .b-PROCESSING { background: rgba(245,158,11,.15); color: var(--warn); }
-  .b-other { background: rgba(56,189,248,.15); color: var(--info); }
-  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
-  .stat { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
-  .stat .v { font-size: 22px; font-weight: 700; margin-top: 4px; }
-  .stat .k { color: var(--muted); font-size: 12px; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-  th { color: var(--muted); font-weight: 500; font-size: 12px; }
-  td.mono, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  select { appearance: none; padding-right: 32px; cursor: pointer;
+           background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2385858b' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+           background-repeat: no-repeat; background-position: right 10px center; }
+  .amount-wrap { position: relative; }
+  .amount-wrap input { padding-right: 48px; }
+  .amount-wrap span { position: absolute; right: 12px; top: 8px; font: 12px/20px var(--mono); color: var(--muted); }
+  button { font: inherit; cursor: pointer; border-radius: 8px; transition: background-color .15s var(--ease), border-color .15s var(--ease), transform .12s var(--ease); }
+  button:active { transform: scale(.98); }
+  #payBtn { width: 100%; height: 40px; margin-top: 24px; border: 0; background: var(--accent);
+            color: var(--on-accent); font-weight: 500; }
+  #payBtn:hover { background: var(--accent-press); }
+  #payBtn:disabled { opacity: .6; cursor: progress; transform: none; }
+  .err { color: var(--bad); margin-top: 12px; font-size: 14px; min-height: 0; }
+  .err:empty { display: none; }
+
+  /* ---- flow timeline (the moment) ---- */
+  .result { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--line); display: none; }
+  .steps { list-style: none; padding: 0; margin: 0; position: relative; }
+  .steps li { position: relative; display: flex; align-items: center; gap: 12px; height: 36px;
+              color: var(--muted); font-size: 14px; }
+  .steps li::before { content: ""; position: absolute; left: 9px; top: 28px; height: 16px; width: 2px;
+                      background: var(--line-strong); border-radius: 1px; }
+  .steps li:last-child::before { display: none; }
+  .steps li.done::before { background: rgba(76,195,138,.45); }
+  .steps .ic { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; flex: none;
+               border: 1.5px solid var(--line-strong); background: var(--card); color: var(--muted); }
+  .steps .ic svg { width: 12px; height: 12px; stroke-width: 2; }
+  .steps .ic .n { font: 500 10px/1 var(--mono); }
+  .steps li.done { color: var(--text); }
+  .steps li.done .ic { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
+  .steps li.fail { color: var(--text); }
+  .steps li.fail .ic { background: var(--bad-bg); border-color: var(--bad); color: var(--bad); }
+  .steps li.wait { color: var(--text-2); }
+  .steps li.wait .ic { border-color: var(--warn); color: var(--warn); }
+  .steps .why { font: 12px/16px var(--mono); color: var(--bad); margin-left: auto; }
+  .meta { margin-top: 16px; padding: 12px; background: var(--bg-deep); border: 1px solid var(--line);
+          border-radius: 8px; font: 12px/20px var(--mono); color: var(--text-2); word-break: break-all; }
+
+  /* ---- status ---- */
+  .badge { display: inline-flex; align-items: center; gap: 6px; font: 500 11px/16px var(--mono);
+           letter-spacing: .02em; color: var(--text-2); white-space: nowrap; }
+  .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+  .b-SUCCESS { color: var(--ok); }
+  .b-FAILED { color: var(--bad); }
+  .b-PROCESSING { color: var(--warn); }
+  .b-other { color: var(--text-2); }
+  #resBadge:empty::before { display: none; }
+
+  /* signature: one block per confirmation, like blocks on the chain */
+  .blocks { display: inline-flex; align-items: center; gap: 2px; vertical-align: middle; }
+  .blocks i { width: 6px; height: 6px; border-radius: 1px; background: var(--ok); }
+  .blocks i.empty { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); }
+  .blocks b { font: 400 12px/16px var(--mono); color: var(--text-2); margin-left: 6px; }
+
+  /* ---- stats ---- */
+  .stats { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+  @media (max-width: 720px) { .stats { grid-template-columns: 1fr 1fr; } }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+  .stat .k { color: var(--text-2); font-size: 14px; }
+  .stat .v { font: 500 28px/32px var(--mono); font-variant-numeric: tabular-nums; margin-top: 8px; letter-spacing: -.01em; }
+  .stat .v small { font-size: 14px; color: var(--muted); font-weight: 400; margin-left: 6px; letter-spacing: 0; }
+  .stat.key .v { color: var(--accent); }
+  #sOk { color: var(--ok); } #sBad { color: var(--bad); }
+
+  /* ---- table ---- */
+  .filters { display: flex; gap: 8px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
+  .filters select { width: auto; height: 32px; font-size: 14px; }
+  .filters .count { margin-left: auto; font-family: var(--mono); }
+  .btn-sm { height: 32px; padding: 0 12px; background: var(--raised); border: 1px solid var(--line);
+            color: var(--text-2); font-size: 14px; display: inline-flex; align-items: center; gap: 6px; }
+  .btn-sm:hover { color: var(--text); border-color: var(--line-strong); }
+  .tablewrap { overflow-x: auto; margin: 0 -24px -24px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; height: 40px; padding: 0 12px; border-top: 1px solid var(--line); white-space: nowrap; }
+  th:first-child, td:first-child { padding-left: 24px; }
+  th:last-child, td:last-child { padding-right: 24px; }
+  th { color: var(--muted); font-weight: 400; font-size: 12px; height: 32px; background: var(--bg-deep); }
+  td.num, th.num { text-align: right; }
+  .mono { font-family: var(--mono); font-size: 12px; }
   .muted { color: var(--muted); }
-  .tablewrap { overflow-x: auto; }
-  .row-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-  .row-top h2 { margin: 0; }
-  .err { color: var(--bad); margin-top: 10px; font-size: 13px; }
-  a { color: var(--accent); }
-  .filters { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
-  .filters select { width: auto; padding: 7px 10px; font-size: 13px; }
-  .filters .count { margin-left: auto; margin-top: 0; }
-  .btn-sm { width: auto; margin: 0; padding: 7px 12px; font-size: 13px; background: var(--panel2);
-            border: 1px solid var(--line); color: var(--text); font-weight: 500; }
-  tbody tr[data-testid="payment-row"] { cursor: pointer; }
-  tbody tr[data-testid="payment-row"]:hover td { background: var(--panel2); }
-  .overlay { position: fixed; inset: 0; background: rgba(5,7,15,.6); display: none; z-index: 10; }
-  .overlay.open { display: block; }
-  .drawer { position: fixed; top: 0; right: 0; height: 100%; width: min(460px, 100%); background: var(--panel);
-            border-left: 1px solid var(--line); padding: 22px; overflow-y: auto; z-index: 11;
-            transform: translateX(100%); transition: transform .2s ease; visibility: hidden; }
-  .drawer.open { transform: none; visibility: visible; }
-  .drawer dl { display: grid; grid-template-columns: 120px 1fr; gap: 10px 12px; margin: 18px 0 0; }
-  .drawer dt { color: var(--muted); font-size: 12px; }
-  .drawer dd { margin: 0; word-break: break-all; }
-  .drawer h3 { font-size: 13px; font-weight: 600; margin: 22px 0 0; color: var(--muted); }
+  tbody tr[data-testid="payment-row"] { cursor: pointer; transition: background-color .12s var(--ease); }
+  tbody tr[data-testid="payment-row"]:hover { background: var(--raised); }
+  tbody tr[data-testid="payment-row"].sel { background: var(--raised); box-shadow: inset 2px 0 0 var(--accent); }
+  td.empty { height: 96px; text-align: center; color: var(--muted); }
+
+  /* ---- detail drawer ---- */
+  .overlay { position: fixed; inset: 0; background: rgba(8,8,9,.6); opacity: 0; pointer-events: none;
+             transition: opacity .2s var(--ease); z-index: 10; }
+  .overlay.open { opacity: 1; pointer-events: auto; }
+  .drawer { position: fixed; top: 0; right: 0; height: 100%; width: min(480px, 100%); background: var(--card);
+            border-left: 1px solid var(--line); padding: 24px; overflow-y: auto; z-index: 11;
+            box-shadow: -16px 0 48px rgba(0,0,0,.35);
+            transform: translateX(24px); opacity: 0; visibility: hidden;
+            transition: transform .3s var(--ease), opacity .2s var(--ease), visibility 0s linear .3s; }
+  .drawer.open { transform: none; opacity: 1; visibility: visible; transition-delay: 0s; }
+  .drawer .row-top { margin-bottom: 20px; }
+  .drawer dl { display: grid; grid-template-columns: 128px minmax(0, 1fr); margin: 20px 0 0;
+               border-top: 1px solid var(--line); }
+  .drawer dt, .drawer dd { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .drawer dt { color: var(--muted); font-size: 14px; }
+  .drawer dd { margin: 0; word-break: break-all; font-variant-numeric: tabular-nums; }
+  .drawer h3 { font-size: 14px; font-weight: 500; margin: 32px 0 12px; color: var(--text-2); }
+  @media (prefers-reduced-motion: reduce) { *, .drawer { transition: none !important; } }
 </style>
 </head>
 <body>
 <header>
-  <div class="brand">Crypto<span>Pay</span> <span class="muted" style="font-weight:400;font-size:13px">· merchant dashboard</span></div>
-  <div class="health"><div class="dot" id="healthDot"></div><span id="healthText">checking…</span> · <a href="/docs" target="_blank">API docs</a></div>
+  <div class="brand">
+    <svg class="i mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><path d="M10 6.5h4M17.5 10v4"/></svg>
+    CryptoPay <span class="sub">Merchant console</span>
+  </div>
+  <div class="health">
+    <span class="net">BTC regtest</span>
+    <span class="state"><span class="dot" id="healthDot"></span><span id="healthText">Checking</span></span>
+    <a href="/docs" target="_blank" rel="noopener">API docs</a>
+  </div>
 </header>
 
 <main>
-  <section class="card">
-    <h2>New payment</h2>
+  <section class="card" aria-labelledby="newTitle">
+    <div class="row-top"><h1 id="newTitle">New payment</h1></div>
     <form id="payForm">
-      <label>Merchant API key (X-API-Key)</label>
-      <input id="apiKey" value="shop-secret" autocomplete="off">
-      <label>Client</label>
+      <label for="apiKey">Merchant API key</label>
+      <input id="apiKey" value="shop-secret" autocomplete="off" spellcheck="false">
+      <label for="client">Client</label>
       <select id="client">
-        <option value="1">Client 1: Aibek (5 BTC, active)</option>
-        <option value="2">Client 2: Aliya (0.1 BTC, active)</option>
-        <option value="3">Client 3: blocked in ABC</option>
-        <option value="4">Client 4: has no wallet</option>
+        <option value="1">Client 1 · Aibek · 5 BTC</option>
+        <option value="2">Client 2 · Aliya · 0.1 BTC</option>
+        <option value="3">Client 3 · blocked in ABC</option>
+        <option value="4">Client 4 · no wallet</option>
       </select>
-      <label>Amount (BTC)</label>
-      <input id="amount" type="number" step="0.00000001" min="0.00000001" value="0.5" required>
-      <label>Description</label>
+      <label for="amount">Amount</label>
+      <div class="amount-wrap">
+        <input id="amount" type="number" step="0.00000001" min="0.00000001" value="0.5" required>
+        <span>BTC</span>
+      </div>
+      <label for="desc">Description</label>
       <input id="desc" value="Order #1042" maxlength="255">
       <button id="payBtn" type="submit">Charge client</button>
-      <div class="err" id="formErr"></div>
+      <div class="err" id="formErr" role="alert"></div>
     </form>
 
-    <div class="result" id="result">
-      <div class="row-top" style="margin-top:8px">
+    <div class="result" id="result" aria-live="polite">
+      <div class="row-top">
         <h2>Payment flow</h2><span class="badge" id="resBadge"></span>
       </div>
       <ul class="steps" id="steps"></ul>
-      <div class="hint mono" id="resMeta" data-testid="result-meta"></div>
+      <div class="meta" id="resMeta" data-testid="result-meta"></div>
     </div>
   </section>
 
-  <section>
+  <section aria-label="Payments">
     <div class="stats">
-      <div class="stat"><div class="k">Total payments</div><div class="v" id="sTotal">0</div></div>
-      <div class="stat"><div class="k">Successful</div><div class="v" id="sOk" style="color:var(--ok)">0</div></div>
-      <div class="stat"><div class="k">Failed</div><div class="v" id="sBad" style="color:var(--bad)">0</div></div>
-      <div class="stat"><div class="k">Collected (BTC)</div><div class="v" id="sSum">0</div></div>
+      <div class="stat key"><div class="k">Collected</div><div class="v"><span id="sSum">0</span><small>BTC</small></div></div>
+      <div class="stat"><div class="k">Payments</div><div class="v" id="sTotal">0</div></div>
+      <div class="stat"><div class="k">Successful</div><div class="v" id="sOk">0</div></div>
+      <div class="stat"><div class="k">Failed</div><div class="v" id="sBad">0</div></div>
     </div>
     <div class="card">
-      <div class="row-top"><h2>Recent payments</h2><span class="hint">auto-refresh every 5s · click a row for details</span></div>
+      <div class="row-top"><h2>Recent payments</h2><span class="hint">Refreshes every 5 s · select a row for details</span></div>
       <div class="filters">
         <select id="fStatus" data-testid="filter-status" aria-label="Filter by status">
           <option value="">All statuses</option>
-          <option value="SUCCESS">SUCCESS</option>
-          <option value="PROCESSING">PROCESSING</option>
-          <option value="FAILED">FAILED</option>
+          <option value="SUCCESS">Success</option>
+          <option value="PROCESSING">Processing</option>
+          <option value="FAILED">Failed</option>
         </select>
         <select id="fClient" data-testid="filter-client" aria-label="Filter by client">
           <option value="">All clients</option>
@@ -145,8 +246,8 @@
       </div>
       <div class="tablewrap">
         <table>
-          <thead><tr><th>Time</th><th>Client</th><th>Amount</th><th>Status</th><th>Reason</th><th>Conf.</th><th>Tx</th></tr></thead>
-          <tbody id="rows"><tr><td colspan="7" class="muted">No payments yet</td></tr></tbody>
+          <thead><tr><th>Time</th><th>Client</th><th class="num">Amount</th><th>Status</th><th>Reason</th><th>Confirmations</th><th>Tx</th></tr></thead>
+          <tbody id="rows"><tr><td colspan="7" class="empty">No payments yet</td></tr></tbody>
         </table>
       </div>
     </div>
@@ -154,10 +255,12 @@
 </main>
 
 <div class="overlay" id="overlay"></div>
-<aside class="drawer" id="detail" data-testid="detail" aria-hidden="true" role="dialog" aria-label="Payment details">
+<aside class="drawer" id="detail" data-testid="detail" aria-hidden="true" role="dialog" aria-labelledby="detailTitle">
   <div class="row-top">
-    <h2>Payment details</h2>
-    <button type="button" class="btn-sm" id="detailClose" data-testid="detail-close">Close</button>
+    <h2 id="detailTitle">Payment details</h2>
+    <button type="button" class="btn-sm" id="detailClose" data-testid="detail-close" aria-label="Close details">
+      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>Close
+    </button>
   </div>
   <span id="detailBadge"></span>
   <dl id="detailFields"></dl>
@@ -169,20 +272,32 @@
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const headers = () => ({ "X-API-Key": $("apiKey").value.trim(), "Content-Type": "application/json" });
+const ICON = {
+  check: '<svg class="i" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>',
+  x: '<svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+  clock: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+};
 
 // The 4 steps of the assignment + confirmation, matching the state diagram
 const STEPS = [
-  { key: "WALLET_FOUND",    label: "1. Client has a wallet",        fails: ["WALLET_NOT_FOUND"] },
-  { key: "CLIENT_VERIFIED", label: "2. Client data from ABC",       fails: ["CLIENT_NOT_FOUND", "CLIENT_BLOCKED", "CLIENT_SERVICE_UNAVAILABLE"] },
-  { key: "FUNDS_CONFIRMED", label: "3. Enough balance",             fails: ["INSUFFICIENT_FUNDS"] },
-  { key: "PROCESSING",      label: "4. Transfer sent to merchant",  fails: ["WALLET_ERROR"] },
-  { key: "SUCCESS",         label: "5. Confirmed on blockchain",    fails: ["TRANSACTION_REJECTED"] },
+  { key: "WALLET_FOUND",    label: "Client has a wallet",        fails: ["WALLET_NOT_FOUND"] },
+  { key: "CLIENT_VERIFIED", label: "Client data from ABC",       fails: ["CLIENT_NOT_FOUND", "CLIENT_BLOCKED", "CLIENT_SERVICE_UNAVAILABLE"] },
+  { key: "FUNDS_CONFIRMED", label: "Enough balance",             fails: ["INSUFFICIENT_FUNDS"] },
+  { key: "PROCESSING",      label: "Transfer sent to merchant",  fails: ["WALLET_ERROR"] },
+  { key: "SUCCESS",         label: "Confirmed on blockchain",    fails: ["TRANSACTION_REJECTED"] },
 ];
 const ORDER = ["CREATED", "WALLET_FOUND", "CLIENT_VERIFIED", "FUNDS_CONFIRMED", "PROCESSING", "SUCCESS"];
 
+const btc = (v) => Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 8 });
+const statusClass = (s) => ["SUCCESS", "FAILED", "PROCESSING"].includes(s) ? "b-" + s : "b-other";
 function badge(status) {
-  const cls = ["SUCCESS", "FAILED", "PROCESSING"].includes(status) ? "b-" + status : "b-other";
-  return `<span class="badge ${cls}">${esc(status)}</span>`;
+  return `<span class="badge ${statusClass(status)}">${esc(status)}</span>`;
+}
+// One block per confirmation (max 6 drawn), like blocks stacking on the chain
+function blocks(n) {
+  const c = Math.max(0, Number(n) || 0), shown = Math.min(c, 6);
+  const cells = shown ? "<i></i>".repeat(shown) : '<i class="empty"></i>';
+  return `<span class="blocks" title="${c} confirmation${c === 1 ? "" : "s"}">${cells}<b>${c}</b></span>`;
 }
 
 // Step list HTML for a payment. testid differs so the result panel and the
@@ -192,13 +307,13 @@ function stepsHtml(p, testid) {
   let failedAt = -1;
   if (p.status === "FAILED") failedAt = STEPS.findIndex(s => s.fails.includes(p.failure_reason));
   return STEPS.map((s, i) => {
-    let cls = "", ic = i + 1;
+    let cls = "", ic = `<span class="n">${i + 1}</span>`;
     if (p.status === "FAILED") {
-      if (i < failedAt) { cls = "done"; ic = "✓"; }
-      else if (i === failedAt) { cls = "fail"; ic = "✕"; }
-    } else if (ORDER.indexOf(s.key) <= reached) { cls = "done"; ic = "✓"; }
-    else if (p.status === "PROCESSING" && s.key === "SUCCESS") { cls = "wait"; ic = "…"; }
-    const extra = (cls === "fail") ? ` (${esc(p.failure_reason)})` : "";
+      if (i < failedAt) { cls = "done"; ic = ICON.check; }
+      else if (i === failedAt) { cls = "fail"; ic = ICON.x; }
+    } else if (ORDER.indexOf(s.key) <= reached) { cls = "done"; ic = ICON.check; }
+    else if (p.status === "PROCESSING" && s.key === "SUCCESS") { cls = "wait"; ic = ICON.clock; }
+    const extra = (cls === "fail") ? ` <span class="why">(${esc(p.failure_reason)})</span>` : "";
     const state = cls || "pending";
     return `<li class="${cls}" data-testid="${testid}" data-step="${i + 1}" data-state="${state}"><span class="ic">${ic}</span>${esc(s.label)}${extra}</li>`;
   }).join("");
@@ -206,7 +321,7 @@ function stepsHtml(p, testid) {
 
 function renderSteps(p) {
   $("steps").innerHTML = stepsHtml(p, "step");
-  $("resBadge").outerHTML = `<span class="badge ${badge(p.status).match(/b-\w+/)[0]}" id="resBadge" data-testid="result-status" data-payment-id="${esc(p.id)}">${esc(p.status)}</span>`;
+  $("resBadge").outerHTML = `<span class="badge ${statusClass(p.status)}" id="resBadge" data-testid="result-status" data-payment-id="${esc(p.id)}">${esc(p.status)}</span>`;
   $("resMeta").innerHTML = `id: ${esc(p.id)}` + (p.tx_id ? `<br>tx: ${esc(p.tx_id)}` : "") +
                            (p.tx_id ? `<br>confirmations: ${esc(p.confirmations)}` : "");
   $("result").style.display = "block";
@@ -218,6 +333,7 @@ $("payForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   $("formErr").textContent = "";
   $("payBtn").disabled = true;
+  $("payBtn").textContent = "Charging";
   try {
     const res = await fetch("/payments", {
       method: "POST",
@@ -225,7 +341,7 @@ $("payForm").addEventListener("submit", async (e) => {
       body: JSON.stringify({ client_id: $("client").value, amount: $("amount").value, description: $("desc").value || null }),
     });
     const body = await res.json();
-    if (res.status === 401) throw new Error("Invalid API key");
+    if (res.status === 401) throw new Error("Invalid API key. Check the key and try again");
     if (res.status === 422) throw new Error("Invalid input: " + (body.detail?.[0]?.msg || "check the amount"));
     current = body;
     renderSteps(body);
@@ -234,8 +350,11 @@ $("payForm").addEventListener("submit", async (e) => {
     $("formErr").textContent = err.message;
   } finally {
     $("payBtn").disabled = false;
+    $("payBtn").textContent = "Charge client";
   }
 });
+
+const toDate = (s) => new Date(s.endsWith("Z") || s.includes("+") ? s : s + "Z");
 
 async function loadPayments() {
   try {
@@ -263,20 +382,20 @@ async function loadPayments() {
       $("sTotal").textContent = st.total;
       $("sOk").textContent = st.success;
       $("sBad").textContent = st.failed;
-      $("sSum").textContent = String(Number(st.collected));
+      $("sSum").textContent = btc(st.collected);
     }
 
     $("rows").innerHTML = list.length ? list.map(p => `
-      <tr data-testid="payment-row" data-payment-id="${esc(p.id)}" data-status="${esc(p.status)}">
-        <td class="muted">${esc(new Date(p.created_at.endsWith("Z") || p.created_at.includes("+") ? p.created_at : p.created_at + "Z").toLocaleTimeString())}</td>
+      <tr data-testid="payment-row" data-payment-id="${esc(p.id)}" data-status="${esc(p.status)}" tabindex="0"${p.id === openId ? ' class="sel"' : ""}>
+        <td class="mono muted">${esc(toDate(p.created_at).toLocaleTimeString())}</td>
         <td data-col="client">${esc(p.client_id)}</td>
-        <td class="mono" data-col="amount">${esc(Number(p.amount))} BTC</td>
+        <td class="mono num" data-col="amount">${esc(Number(p.amount))} BTC</td>
         <td data-col="status">${badge(p.status)}</td>
-        <td class="muted" data-col="reason">${esc(p.failure_reason || "")}</td>
-        <td>${p.tx_id ? esc(p.confirmations) : ""}</td>
+        <td class="mono muted" data-col="reason">${esc(p.failure_reason || "")}</td>
+        <td>${p.tx_id ? blocks(p.confirmations) : ""}</td>
         <td class="mono muted" title="${esc(p.tx_id || "")}">${p.tx_id ? esc(p.tx_id.slice(0, 10)) + "…" : ""}</td>
-      </tr>`).join("") : `<tr><td colspan="7" class="muted">${filtered ? "No payments match these filters" : "No payments yet"}</td></tr>`;
-    $("fCount").textContent = filtered ? `${list.length} shown (filtered)` : "";
+      </tr>`).join("") : `<tr><td colspan="7" class="empty">${filtered ? "No payments match these filters" : "No payments yet"}</td></tr>`;
+    $("fCount").textContent = filtered ? `${list.length} shown` : "";
     if (openId) { const d = list.find(p => p.id === openId); if (d) renderDetail(d); }
   } catch (_) { /* network blip, try again next tick */ }
 }
@@ -287,19 +406,25 @@ $("fClear").addEventListener("click", () => { $("fStatus").value = ""; $("fClien
 
 // ---- detail drawer ----
 let openId = null;
-const fmtTime = (s) => s ? new Date(s.endsWith("Z") || s.includes("+") ? s : s + "Z").toLocaleString() : "";
+let lastFocus = null;
+const fmtTime = (s) => s ? toDate(s).toLocaleString() : "";
 
 function renderDetail(p) {
   const fields = [
-    ["Payment id", p.id], ["Client", p.client_id], ["Amount", `${Number(p.amount)} ${p.currency}`],
-    ["Failure reason", p.failure_reason || "—"], ["Description", p.description || "—"],
-    ["Caller service", p.caller_service], ["Transaction id", p.tx_id || "—"],
-    ["Confirmations", p.tx_id ? p.confirmations : "—"],
-    ["Created", fmtTime(p.created_at)], ["Updated", fmtTime(p.updated_at)],
+    ["Payment id", esc(p.id), "mono"],
+    ["Client", esc(p.client_id), ""],
+    ["Amount", `${esc(Number(p.amount))} ${esc(p.currency)}`, "mono"],
+    ["Failure reason", esc(p.failure_reason || "—"), "mono"],
+    ["Description", esc(p.description || "—"), ""],
+    ["Caller service", esc(p.caller_service), "mono"],
+    ["Transaction id", esc(p.tx_id || "—"), "mono"],
+    ["Confirmations", p.tx_id ? blocks(p.confirmations) : "—", ""],
+    ["Created", esc(fmtTime(p.created_at)), ""],
+    ["Updated", esc(fmtTime(p.updated_at)), ""],
   ];
   $("detailBadge").innerHTML = badge(p.status).replace("<span ", `<span data-testid="detail-status" `);
-  $("detailFields").innerHTML = fields.map(([k, v]) =>
-    `<dt>${esc(k)}</dt><dd class="${k.endsWith("id") ? "mono" : ""}" data-field="${esc(k)}">${esc(v)}</dd>`).join("");
+  $("detailFields").innerHTML = fields.map(([k, v, cls]) =>
+    `<dt>${esc(k)}</dt><dd class="${cls}" data-field="${esc(k)}">${v}</dd>`).join("");
   $("detailSteps").innerHTML = stepsHtml(p, "detail-step");
   $("detail").dataset.paymentId = p.id;
 }
@@ -308,8 +433,10 @@ async function openDetail(id) {
   // GET (not the cached row) so a PROCESSING payment gets its confirmations refreshed
   const res = await fetch("/payments/" + encodeURIComponent(id), { headers: headers() });
   if (!res.ok) return;
+  lastFocus = document.activeElement;
   openId = id;
   renderDetail(await res.json());
+  document.querySelectorAll("#rows tr").forEach(tr => tr.classList.toggle("sel", tr.dataset.paymentId === id));
   $("detail").classList.add("open"); $("overlay").classList.add("open");
   $("detail").setAttribute("aria-hidden", "false");
   $("detailClose").focus();
@@ -317,13 +444,19 @@ async function openDetail(id) {
 
 function closeDetail() {
   openId = null;
+  document.querySelectorAll("#rows tr.sel").forEach(tr => tr.classList.remove("sel"));
   $("detail").classList.remove("open"); $("overlay").classList.remove("open");
   $("detail").setAttribute("aria-hidden", "true");
+  if (lastFocus && document.contains(lastFocus)) lastFocus.focus();
 }
 
 $("rows").addEventListener("click", (e) => {
   const tr = e.target.closest("tr[data-payment-id]");
   if (tr) openDetail(tr.dataset.paymentId);
+});
+$("rows").addEventListener("keydown", (e) => {
+  const tr = e.target.closest("tr[data-payment-id]");
+  if (tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openDetail(tr.dataset.paymentId); }
 });
 $("detailClose").addEventListener("click", closeDetail);
 $("overlay").addEventListener("click", closeDetail);
