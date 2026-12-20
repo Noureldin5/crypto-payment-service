@@ -12,6 +12,7 @@ from decimal import Decimal
 import httpx
 
 from app.domain.exceptions import InsufficientFundsError, WalletError
+from app.ports.faucet import TestFaucet
 from app.ports.wallet import TransactionInfo, TransferResult, WalletProvider
 
 RPC_WALLET_NOT_FOUND = -18
@@ -51,12 +52,13 @@ class RpcError(WalletError):
         self.code = code
 
 
-class BitcoinCoreWallet(WalletProvider):
+class BitcoinCoreWallet(WalletProvider, TestFaucet):
     def __init__(self, rpc: BitcoinRpcClient, merchant_wallet: str = "merchant",
-                 wallet_prefix: str = "client_"):
+                 wallet_prefix: str = "client_", faucet_wallet: str = "miner"):
         self.rpc = rpc
         self.merchant_wallet = merchant_wallet
         self.wallet_prefix = wallet_prefix
+        self.faucet_wallet = faucet_wallet
 
     def _wallet_name(self, client_id: str) -> str:
         return f"{self.wallet_prefix}{client_id}"
@@ -95,3 +97,17 @@ class BitcoinCoreWallet(WalletProvider):
     def get_transaction(self, wallet_id: str, tx_id: str) -> TransactionInfo:
         tx = self.rpc.call("gettransaction", [tx_id], wallet=wallet_id)
         return TransactionInfo(tx_id=tx_id, confirmations=int(tx.get("confirmations", 0)))
+
+    def top_up(self, wallet_id: str, amount: Decimal) -> TransferResult:
+        """Regtest only: send coins from the miner wallet, then mine one block so they are spendable."""
+        address = self.rpc.call("getnewaddress", ["top-up"], wallet=wallet_id)
+        try:
+            tx_id = self.rpc.call("sendtoaddress", [address, str(amount), "faucet top-up"],
+                                  wallet=self.faucet_wallet)
+        except RpcError as exc:
+            if exc.code == RPC_INSUFFICIENT_FUNDS:
+                raise WalletError("faucet wallet is empty, mine more blocks") from exc
+            raise
+        miner_address = self.rpc.call("getnewaddress", [], wallet=self.faucet_wallet)
+        self.rpc.call("generatetoaddress", [1, miner_address])
+        return TransferResult(tx_id=tx_id)

@@ -10,10 +10,11 @@ import uuid
 from decimal import Decimal
 
 from app.domain.exceptions import InsufficientFundsError
+from app.ports.faucet import TestFaucet
 from app.ports.wallet import TransactionInfo, TransferResult, WalletProvider
 
 
-class InMemoryWallet(WalletProvider):
+class InMemoryWallet(WalletProvider, TestFaucet):
     def __init__(self, balances: dict[str, Decimal] | None = None):
         # client_id -> balance
         self.balances: dict[str, Decimal] = dict(balances or {})
@@ -41,3 +42,9 @@ class InMemoryWallet(WalletProvider):
 
     def get_transaction(self, wallet_id: str, tx_id: str) -> TransactionInfo:
         return TransactionInfo(tx_id=tx_id, confirmations=self.transactions.get(tx_id, 0))
+
+    def top_up(self, wallet_id: str, amount: Decimal) -> TransferResult:
+        self.balances[self._client(wallet_id)] += amount
+        tx_id = uuid.uuid4().hex
+        self.transactions[tx_id] = 1
+        return TransferResult(tx_id=tx_id)

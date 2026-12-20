@@ -28,7 +28,7 @@ Only `api:8000` is public.
 | **S** — Single Responsibility | `routes.py` (HTTP only), `PaymentService` (flow only), `SqlPaymentRepository` (DB only), `BitcoinRpcClient` (JSON-RPC transport) vs `BitcoinCoreWallet` (wallet logic), `Payment` (state rules) | Each class has one reason to change. If the DB changes, only the repository changes. |
 | **O** — Open/Closed | `WalletProvider` interface | To add Ethereum I **add** `EthereumWallet(WalletProvider)` and register it in `container.py`. `PaymentService` is **not modified**. |
 | **L** — Liskov Substitution | `InMemoryWallet` and `BitcoinCoreWallet` | Both can be used wherever `WalletProvider` is expected. The tests run the real service with the fake wallet, and production runs it with Bitcoin Core, with the same behavior. |
-| **I** — Interface Segregation | Three small interfaces instead of one big "ExternalServices" | `ClientDataProvider` has 1 method. A class only implements what it needs. |
+| **I** — Interface Segregation | Small interfaces instead of one big "ExternalServices" | `ClientDataProvider` has 2 methods. Test top-ups live in their own `TestFaucet` port, not in `WalletProvider`, so a wallet on a real network simply doesn't implement it and taking payments never depends on it. |
 | **D** — Dependency Inversion | `PaymentService.__init__(wallet: WalletProvider, client_data: ClientDataProvider, repository: PaymentRepository)` | The high-level service depends on abstractions; the concrete classes are injected from `container.py` (FastAPI `Depends`). |
 
 Other patterns worth naming: **Adapter** (each adapter wraps an external system), **Repository**, **State machine** (`ALLOWED_TRANSITIONS`), **Dependency Injection**, **Idempotency key**.

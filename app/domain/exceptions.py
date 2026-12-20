@@ -22,3 +22,11 @@ class ClientServiceUnavailable(Exception):
 
 class PaymentNotFound(Exception):
     pass
+
+
+class ClientWalletNotFound(Exception):
+    """The client has no wallet, so there is nothing to top up."""
+
+
+class FaucetDisabled(Exception):
+    """Top-ups are switched off (FAUCET_ENABLED=false or the wallet has no faucet)."""

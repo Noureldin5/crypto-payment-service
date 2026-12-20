@@ -7,6 +7,7 @@ from decimal import Decimal
 from pydantic import BaseModel, Field
 
 from app.domain.models import Payment
+from app.services.client_service import ClientOverview
 
 
 class CreatePaymentRequest(BaseModel):
@@ -47,3 +48,28 @@ class PaymentSummary(BaseModel):
     failed: int
     processing: int
     collected: Decimal
+
+
+class ClientResponse(BaseModel):
+    client_id: str
+    full_name: str
+    email: str
+    status: str
+    has_wallet: bool
+    balance: Decimal | None
+
+    @classmethod
+    def from_overview(cls, c: ClientOverview) -> "ClientResponse":
+        return cls(client_id=c.client_id, full_name=c.full_name, email=c.email, status=c.status,
+                   has_wallet=c.wallet_id is not None, balance=c.balance)
+
+
+class ClientsResponse(BaseModel):
+    faucet_enabled: bool
+    clients: list[ClientResponse]
+
+
+class TopUpRequest(BaseModel):
+    # Capped so one click can't drain the test faucet.
+    amount: Decimal = Field(Decimal("1"), gt=0, le=10, max_digits=18, decimal_places=8,
+                            examples=["1"])

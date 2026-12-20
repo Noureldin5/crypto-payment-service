@@ -22,10 +22,10 @@ web dashboard with **Selenium WebDriver**.
 
 | Level | What | Tool | Where | Count |
 |---|---|---|---|---|
-| **Unit** | Domain state machine, PaymentService logic with fake wallet/ABC | pytest | `tests/test_payment_service.py` | 10 |
-| **Integration** | Bitcoin Core adapter against a fake JSON-RPC server | pytest + httpx MockTransport | `tests/test_bitcoin_adapter.py` | 8 |
-| **API** | HTTP endpoints, status codes, auth, validation | pytest + FastAPI TestClient | `tests/test_api.py` | 9 |
-| **E2E / UI** | Full sequence flow through the browser against the running system | **Selenium 4 + pytest** | `e2e/test_payment_flow.py` | 13 |
+| **Unit** | Domain state machine, PaymentService and ClientService logic with fake wallet/ABC | pytest | `tests/test_payment_service.py`, `tests/test_client_service.py` | 16 |
+| **Integration** | Bitcoin Core adapter against a fake JSON-RPC server | pytest + httpx MockTransport | `tests/test_bitcoin_adapter.py` | 10 |
+| **API** | HTTP endpoints, status codes, auth, validation | pytest + FastAPI TestClient | `tests/test_api.py` | 13 |
+| **E2E / UI** | Full sequence flow through the browser against the running system | **Selenium 4 + pytest** | `e2e/test_payment_flow.py` | 15 |
 
 Many fast unit tests at the bottom and fewer, slower UI tests at the top. The UI tests cover the **user-visible sequence flow**,
 and the unit tests cover the logic in detail.
@@ -81,6 +81,7 @@ Failed Selenium tests save a **screenshot automatically** into the HTML report.
 | BUG-01 | TC-11 | Dashboard counters were calculated from the last 50 payments only, so they stopped changing after 50 payments | Medium | **Fixed**: new `GET /payments/summary` endpoint, counters computed in the database |
 | BUG-02 | TC-10 (flaky run) | Test read table rows while the page was re-rendering (stale element) | Low (test code) | **Fixed**: atomic JS snapshot in the page object |
 | BUG-03 | Manual / midterm | Miner container command was split over several YAML lines, so payments stayed PROCESSING | High | **Fixed** in `docker-compose.yml` |
+| BUG-04 | TC-06 after TC-13 | Topping up client 2 made the "insufficient funds" case pass on the next run (tests shared wallet state) | Medium (test code) | **Fixed**: TC-13 spends the top-up back down to about 0.5 BTC, so the suite passes when run twice against the same server |
 
 ## 9. Reporting
 - Console summary from pytest

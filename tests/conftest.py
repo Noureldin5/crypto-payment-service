@@ -10,6 +10,7 @@ from app.adapters.client_data.abc_http import InMemoryClientDataProvider  # noqa
 from app.adapters.persistence.sql_repository import SqlPaymentRepository  # noqa: E402
 from app.adapters.wallets.in_memory import InMemoryWallet  # noqa: E402
 from app.ports.client_data import ClientData  # noqa: E402
+from app.services.client_service import ClientService  # noqa: E402
 from app.services.payment_service import PaymentService  # noqa: E402
 
 
@@ -35,3 +36,8 @@ def repo():
 @pytest.fixture
 def service(wallet, clients, repo):
     return PaymentService(wallet, clients, repo, required_confirmations=1)
+
+
+@pytest.fixture
+def client_service(wallet, clients):
+    return ClientService(wallet, clients, faucet=wallet)

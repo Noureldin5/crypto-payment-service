@@ -24,10 +24,22 @@ class AbcHttpClientDataProvider(ClientDataProvider):
             return None
         if resp.status_code != 200:
             raise ClientServiceUnavailable(f"ABC returned HTTP {resp.status_code}")
-        d = resp.json()
-        return ClientData(
-            client_id=str(d["id"]), full_name=d["full_name"], email=d["email"], status=d["status"]
-        )
+        return _to_client(resp.json())
+
+    def list_clients(self) -> list[ClientData]:
+        try:
+            resp = self._http.get("/clients")
+        except httpx.HTTPError as exc:
+            raise ClientServiceUnavailable(str(exc)) from exc
+        if resp.status_code != 200:
+            raise ClientServiceUnavailable(f"ABC returned HTTP {resp.status_code}")
+        return [_to_client(d) for d in resp.json()]
+
+
+def _to_client(d: dict) -> ClientData:
+    return ClientData(
+        client_id=str(d["id"]), full_name=d["full_name"], email=d["email"], status=d["status"]
+    )
 
 
 class InMemoryClientDataProvider(ClientDataProvider):
@@ -38,3 +50,6 @@ class InMemoryClientDataProvider(ClientDataProvider):
 
     def get_client(self, client_id: str) -> ClientData | None:
         return self.clients.get(client_id)
+
+    def list_clients(self) -> list[ClientData]:
+        return list(self.clients.values())

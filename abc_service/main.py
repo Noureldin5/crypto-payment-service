@@ -25,6 +25,13 @@ def health():
     return {"status": "ok"}
 
 
+@app.get("/clients")
+def list_clients(x_api_key: str = Header(..., alias="X-API-Key")):
+    if x_api_key != API_KEY:
+        raise HTTPException(status_code=401, detail="Invalid API key")
+    return list(CLIENTS.values())
+
+
 @app.get("/clients/{client_id}")
 def get_client(client_id: str, x_api_key: str = Header(..., alias="X-API-Key")):
     if x_api_key != API_KEY:

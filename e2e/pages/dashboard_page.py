@@ -48,6 +48,7 @@ class DashboardPage:
     STAT_OK = (By.ID, "sOk")
     STAT_FAILED = (By.ID, "sBad")
     STAT_SUM = (By.ID, "sSum")
+    CLIENT_ROWS = (By.CSS_SELECTOR, "[data-testid='client-row']")
 
     def __init__(self, driver: WebDriver, base_url: str, timeout: float = 10):
         self.driver = driver
@@ -154,6 +155,25 @@ class DashboardPage:
         t = lambda loc: self.driver.find_element(*loc).text.strip()
         return {"total": t(self.STAT_TOTAL), "ok": t(self.STAT_OK),
                 "failed": t(self.STAT_FAILED), "sum": t(self.STAT_SUM)}
+
+    # ---- client wallets panel ----
+    def client_balances(self) -> dict[str, str]:
+        """client id -> balance cell text, e.g. {"1": "5.00 BTC", "4": "—"}. One JS call (panel refreshes)."""
+        return self._js("""
+            return Object.fromEntries([...document.querySelectorAll("[data-testid='client-row']")]
+              .map(tr => [tr.dataset.clientId, tr.querySelector("[data-col='balance']").innerText.trim()]));""")
+
+    def wait_for_clients(self) -> dict[str, str]:
+        self.wait.until(lambda d: len(self.client_balances()) > 0)
+        return self.client_balances()
+
+    def top_up(self, client_id: str) -> None:
+        self.driver.find_element(
+            By.CSS_SELECTOR, f"[data-testid='top-up'][data-client-id='{client_id}']").click()
+
+    def has_top_up_button(self, client_id: str) -> bool:
+        return bool(self.driver.find_elements(
+            By.CSS_SELECTOR, f"[data-testid='top-up'][data-client-id='{client_id}']"))
 
     # ---- helpers ----
     def _type(self, locator, text: str) -> None:

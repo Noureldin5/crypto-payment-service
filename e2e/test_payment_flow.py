@@ -151,3 +151,30 @@ def test_tc11_stats_update_after_payments(dashboard):
         lambda d: int(dashboard.stats()["failed"]) >= int(before["failed"]) + 1)
     after = dashboard.stats()
     assert int(after["total"]) >= int(before["total"]) + 1
+
+
+
+def _btc(text: str) -> float:
+    return float(text.replace("BTC", "").replace(",", "").strip())
+
+
+@pytest.mark.smoke
+def test_tc12_wallets_panel_shows_every_client(dashboard):
+    """TC-12: the wallets panel lists all ABC clients; client 4 has no wallet and no top-up button."""
+    balances = dashboard.wait_for_clients()
+    assert {"1", "2", "3", "4"} <= set(balances)
+    assert balances["4"] == "—" and not dashboard.has_top_up_button("4")
+    assert _btc(balances["1"]) > 0
+
+
+@pytest.mark.flow
+def test_tc13_top_up_lets_a_low_balance_client_pay(dashboard):
+    """TC-13: top up client 2, the balance rises by 1 BTC and a payment it couldn't afford succeeds."""
+    before = _btc(dashboard.wait_for_clients()["2"])
+    dashboard.top_up("2")
+    WebDriverWait(dashboard.driver, 15).until(
+        lambda d: _btc(dashboard.client_balances()["2"]) >= before + 0.99)
+    # pay more than the old balance; leaves ~0.5 BTC so TC-06/TC-11 (client 2 pays 1 BTC) still fail on reruns
+    amount = f"{before + 0.5:.8f}".rstrip("0").rstrip(".")
+    dashboard.pay("2", amount, "after top-up")
+    assert dashboard.wait_for_result_status("PROCESSING", "SUCCESS", timeout=15) in ("PROCESSING", "SUCCESS")

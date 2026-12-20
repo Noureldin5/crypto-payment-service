@@ -13,7 +13,7 @@ class FakeBitcoind:
     def __init__(self):
         self.loaded = ["merchant", "client_1"]
         self.on_disk = ["client_2"]
-        self.balances = {"client_1": 5.0, "client_2": 0.1}
+        self.balances = {"client_1": 5.0, "client_2": 0.1, "miner": 50.0}
         self.calls = []
 
     def handler(self, request: httpx.Request) -> httpx.Response:
@@ -43,6 +43,8 @@ class FakeBitcoind:
             if float(params[1]) > self.balances[wallet]:
                 return err(-6, "Insufficient funds")
             return ok("ab" * 32)
+        if method == "generatetoaddress":
+            return ok(["00" * 32] * params[0])
         if method == "gettransaction":
             return ok({"confirmations": 2})
         return err(-32601, "Method not found")
@@ -99,3 +101,17 @@ def test_unreachable_node():
     rpc = BitcoinRpcClient("http://bitcoind:18443", "u", "p", transport=httpx.MockTransport(down))
     with pytest.raises(WalletError):
         BitcoinCoreWallet(rpc).find_wallet("1")
+
+
+def test_top_up_sends_from_miner_and_mines_a_block(btc, fake):
+    result = btc.top_up("client_1", Decimal("1"))
+    assert result.tx_id
+    sends = [c for c in fake.calls if c[1] == "sendtoaddress"]
+    assert sends[-1][0] == "miner" and sends[-1][2][1] == "1"
+    assert any(c[1] == "generatetoaddress" and c[2][0] == 1 for c in fake.calls)
+
+
+def test_top_up_empty_faucet(btc, fake):
+    fake.balances["miner"] = 0.0
+    with pytest.raises(WalletError, match="faucet"):
+        btc.top_up("client_1", Decimal("1"))

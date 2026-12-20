@@ -26,8 +26,10 @@ Dashboard ─POST /payments─▶ API ─▶ [1] wallet exists? ─▶ [2] ABC c
 | **TC-09** | Payment from another service appears live | FR-9 | P2 | Dashboard open | 1. Create a payment via REST API (`POST /payments`) 2. Don't reload | Row appears within ≤ 12 s (auto-refresh 5 s) with correct status and reason | `test_tc09_payment_created_by_another_service_appears_live` |
 | **TC-10** | Idempotency: no double charge | FR-10 | **P1** | Dashboard open | 1. `POST /payments` with `Idempotency-Key: X` 2. Repeat with same key | Same payment id returned twice; exactly **one** row for that id in the table | `test_tc10_idempotent_request_is_charged_once` |
 | **TC-11** | Counters update | FR-9 | P3 | Dashboard open | 1. Note counters 2. Make a failing payment (client 2, 1 BTC) | "Failed" +1 and "Total" +1 without reload (counted over **all** payments) | `test_tc11_stats_update_after_payments` |
+| **TC-12** | Wallets panel lists every client | FR-12 | P2 | Dashboard open | 1. Look at the "Client wallets" panel | Clients 1–4 listed; client 1 shows a positive balance; client 4 shows "—" and has no top-up button | `test_tc12_wallets_panel_shows_every_client` |
+| **TC-13** | Top-up lets a low-balance client pay | FR-13, FR-5 | **P1** | Dashboard open, faucet enabled | 1. Note client 2's balance B 2. Click "Top up 1 BTC" 3. Pay B + 0.5 BTC from client 2 | Balance becomes B + 1 without reload; the payment is PROCESSING/SUCCESS, not INSUFFICIENT_FUNDS | `test_tc13_top_up_lets_a_low_balance_client_pay` |
 
-**Total: 11 test cases → 13 automated test runs** (TC-08 runs 3 input variants). All pass (see `e2e/reports/report.html`).
+**Total: 13 test cases → 15 automated test runs** (TC-08 runs 3 input variants). All pass (see `e2e/reports/report.html`).
 
 ## Manual test cases (not automated)
 
@@ -52,4 +54,6 @@ Dashboard ─POST /payments─▶ API ─▶ [1] wallet exists? ─▶ [2] ABC c
 | FR-9 Read / list payments | TC-02, TC-09, TC-11 |
 | FR-10 Idempotency | TC-10 |
 | FR-11 Valid state transitions | TC-03…TC-06 (+ unit test `test_state_machine_blocks_illegal_jumps`) |
+| FR-12 List clients and wallets | TC-12 (+ `tests/test_client_service.py`) |
+| FR-13 Test-network top-up | TC-13 (+ API tests `test_top_up_then_pay`, `test_top_up_errors`) |
 | NFR-5 Deployable | TC-01 (run against deployed URL) |

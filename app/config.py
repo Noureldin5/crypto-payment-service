@@ -15,6 +15,12 @@ class Settings(BaseSettings):
     merchant_wallet: str = "merchant"
     required_confirmations: int = 1
 
+    # Test-network faucet: lets the dashboard top up client wallets with test BTC.
+    # Bitcoin Core sends from the regtest "miner" wallet. Set FAUCET_ENABLED=false
+    # on any real network.
+    faucet_enabled: bool = True
+    faucet_wallet: str = "miner"
+
     abc_base_url: str = "http://abc-service:8001"
     abc_api_key: str = "abc-secret"
 

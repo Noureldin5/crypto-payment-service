@@ -2,16 +2,17 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app.container import get_payment_service, get_settings
+from app.container import get_client_service, get_payment_service, get_settings
 from app.main import app
 
 H = {"X-API-Key": "shop-secret"}
 
 
 @pytest.fixture
-def client(service):
+def client(service, client_service):
     get_settings.cache_clear()
     app.dependency_overrides[get_payment_service] = lambda: service
+    app.dependency_overrides[get_client_service] = lambda: client_service
     yield TestClient(app)
     app.dependency_overrides.clear()
 
@@ -77,3 +78,27 @@ def test_summary_counts_all_payments(client):
     s = client.get("/payments/summary", headers=H).json()
     assert s["total"] == 3 and s["success"] == 1 and s["failed"] == 2
     assert float(s["collected"]) == 0.5
+
+
+def test_list_clients(client):
+    r = client.get("/clients", headers=H)
+    assert r.status_code == 200 and r.json()["faucet_enabled"] is True
+    by_id = {c["client_id"]: c for c in r.json()["clients"]}
+    assert float(by_id["1"]["balance"]) == 5 and by_id["1"]["has_wallet"] is True
+    assert by_id["3"]["status"] == "BLOCKED"
+    assert client.get("/clients").status_code == 422  # API key header is required
+
+
+def test_top_up_then_pay(client):
+    # client 2 has 0.1 BTC, so a 1 BTC payment fails until the wallet is topped up
+    r = client.post("/clients/2/top-up", json={"amount": "2"}, headers=H)
+    assert r.status_code == 200 and float(r.json()["balance"]) == 2.1
+    pay = client.post("/payments", json={"client_id": "2", "amount": "1"}, headers=H)
+    assert pay.status_code == 201
+
+
+def test_top_up_errors(client, client_service):
+    assert client.post("/clients/9/top-up", json={"amount": "1"}, headers=H).status_code == 404
+    assert client.post("/clients/1/top-up", json={"amount": "11"}, headers=H).status_code == 422
+    client_service.faucet = None
+    assert client.post("/clients/1/top-up", json={"amount": "1"}, headers=H).status_code == 403

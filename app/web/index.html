@@ -152,6 +152,20 @@
   tbody tr[data-testid="payment-row"].sel { background: var(--raised); box-shadow: inset 2px 0 0 var(--accent); }
   td.empty { height: 96px; text-align: center; color: var(--muted); }
 
+  /* ---- client wallets ---- */
+  .wallets { margin-bottom: 24px; }
+  .who { display: flex; flex-direction: column; line-height: 18px; padding: 4px 0; }
+  .who small { color: var(--muted); font-size: 12px; }
+  .abc { display: inline-flex; align-items: center; gap: 6px; font: 500 11px/16px var(--mono); letter-spacing: .02em; }
+  .abc::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .abc.ACTIVE { color: var(--ok); } .abc.BLOCKED { color: var(--bad); } .abc.UNKNOWN { color: var(--muted); }
+  td.bal { font: 500 14px/20px var(--mono); }
+  td.bal.low { color: var(--warn); }
+  td.act { width: 1%; text-align: right; }
+  .btn-sm:disabled { opacity: .5; cursor: progress; transform: none; }
+  #wallets tr { height: 48px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
   /* ---- detail drawer ---- */
   .overlay { position: fixed; inset: 0; background: rgba(8,8,9,.6); opacity: 0; pointer-events: none;
              transition: opacity .2s var(--ease); z-index: 10; }
@@ -224,6 +238,16 @@
       <div class="stat"><div class="k">Payments</div><div class="v" id="sTotal">0</div></div>
       <div class="stat"><div class="k">Successful</div><div class="v" id="sOk">0</div></div>
       <div class="stat"><div class="k">Failed</div><div class="v" id="sBad">0</div></div>
+    </div>
+    <div class="card wallets" aria-labelledby="walletsTitle">
+      <div class="row-top"><h2 id="walletsTitle">Client wallets</h2><span class="hint" id="walletsHint">Balances from the wallet · status from ABC</span></div>
+      <div class="err" id="walletsErr" role="alert"></div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Client</th><th>ABC status</th><th>Wallet</th><th class="num">Balance</th><th class="act"><span class="sr-only">Actions</span></th></tr></thead>
+          <tbody id="wallets"><tr><td colspan="5" class="empty">Loading clients</td></tr></tbody>
+        </table>
+      </div>
     </div>
     <div class="card">
       <div class="row-top"><h2>Recent payments</h2><span class="hint">Refreshes every 5 s · select a row for details</span></div>
@@ -345,7 +369,7 @@ $("payForm").addEventListener("submit", async (e) => {
     if (res.status === 422) throw new Error("Invalid input: " + (body.detail?.[0]?.msg || "check the amount"));
     current = body;
     renderSteps(body);
-    loadPayments();
+    loadPayments(); loadClients();
   } catch (err) {
     $("formErr").textContent = err.message;
   } finally {
@@ -462,6 +486,76 @@ $("detailClose").addEventListener("click", closeDetail);
 $("overlay").addEventListener("click", closeDetail);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && openId) closeDetail(); });
 
+// ---- client wallets ----
+const TOP_UP = "1";
+let faucetOn = false;
+
+async function loadClients() {
+  try {
+    const res = await fetch("/clients", { headers: headers() });
+    if (res.status === 503) { $("walletsErr").textContent = "Client data service (ABC) is unreachable"; return; }
+    if (!res.ok) return;
+    const { faucet_enabled, clients } = await res.json();
+    faucetOn = faucet_enabled;
+    $("walletsErr").textContent = "";
+    $("walletsHint").textContent = faucet_enabled
+      ? "Balances from the wallet · status from ABC · top-ups use test BTC"
+      : "Balances from the wallet · status from ABC";
+    $("wallets").innerHTML = clients.length ? clients.map(clientRow).join("")
+      : `<tr><td colspan="5" class="empty">ABC has no clients</td></tr>`;
+    syncClientOptions(clients);
+  } catch (_) { /* try again next tick */ }
+}
+
+function clientRow(c) {
+  const bal = c.balance == null ? null : Number(c.balance);
+  const balCell = !c.has_wallet ? `<span class="muted">—</span>`
+    : bal == null ? `<span class="muted">unavailable</span>` : `${esc(btc(bal))} BTC`;
+  const action = faucetOn && c.has_wallet
+    ? `<button type="button" class="btn-sm" data-testid="top-up" data-client-id="${esc(c.client_id)}">Top up ${TOP_UP} BTC</button>` : "";
+  return `
+    <tr data-testid="client-row" data-client-id="${esc(c.client_id)}" data-has-wallet="${c.has_wallet}">
+      <td><div class="who">Client ${esc(c.client_id)}<small>${esc(c.full_name)}</small></div></td>
+      <td><span class="abc ${esc(c.status)}">${esc(c.status)}</span></td>
+      <td class="mono ${c.has_wallet ? "" : "muted"}">${c.has_wallet ? "client_" + esc(c.client_id) : "No wallet"}</td>
+      <td class="num bal${bal != null && bal < 0.5 ? " low" : ""}" data-col="balance">${balCell}</td>
+      <td class="act">${action}</td>
+    </tr>`;
+}
+
+// Keep the payment form's client list truthful: live balance and status.
+function syncClientOptions(clients) {
+  const sel = $("client");
+  clients.forEach(c => {
+    let opt = [...sel.options].find(o => o.value === c.client_id);
+    if (!opt) { opt = new Option("", c.client_id); sel.add(opt); }
+    const first = (c.full_name || "").split(" ")[0];
+    const detail = c.status === "BLOCKED" ? "blocked in ABC"
+      : !c.has_wallet ? "no wallet"
+      : c.balance == null ? "balance unavailable" : `${btc(c.balance)} BTC`;
+    opt.textContent = `Client ${c.client_id} · ${first} · ${detail}`;
+  });
+}
+
+$("wallets").addEventListener("click", async (e) => {
+  const b = e.target.closest("button[data-testid='top-up']");
+  if (!b) return;
+  b.disabled = true; b.textContent = "Topping up";
+  $("walletsErr").textContent = "";
+  try {
+    const res = await fetch(`/clients/${encodeURIComponent(b.dataset.clientId)}/top-up`, {
+      method: "POST", headers: headers(), body: JSON.stringify({ amount: TOP_UP }),
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new Error(body.detail || `Top-up failed (HTTP ${res.status})`);
+    }
+  } catch (err) {
+    $("walletsErr").textContent = err.message;
+  }
+  await loadClients();
+});
+
 async function checkHealth() {
   try {
     const ok = (await fetch("/health")).ok;
@@ -472,8 +566,8 @@ async function checkHealth() {
   }
 }
 
-checkHealth(); loadPayments();
-setInterval(() => { checkHealth(); loadPayments(); }, 5000);
+checkHealth(); loadPayments(); loadClients();
+setInterval(() => { checkHealth(); loadPayments(); loadClients(); }, 5000);
 </script>
 </body>
 </html>

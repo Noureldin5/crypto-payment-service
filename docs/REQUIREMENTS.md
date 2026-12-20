@@ -37,6 +37,8 @@ withdraws the money to the merchant wallet and returns the result.
 | FR-9 | The system shall let callers read a payment with `GET /payments/{id}` and list payments with `GET /payments`. |
 | FR-10 | The system shall support the `Idempotency-Key` header: the same key from the same caller never charges twice and returns the original payment. |
 | FR-11 | The system shall record every status change and only allow transitions defined in the state diagram. |
+| FR-12 | The system shall list every client known to ABC with its ABC status, whether it has a wallet, and the wallet balance (`GET /clients`). If a wallet cannot be read, the client is still listed with an unknown balance. |
+| FR-13 | On test networks only, the system shall let an authenticated caller top up a client's wallet with 0–10 test BTC (`POST /clients/{id}/top-up`). It shall refuse with 403 when `FAUCET_ENABLED=false` and with 404 when the client has no wallet. |
 
 ## 5. Non-functional requirements
 | ID | Category | Requirement |
@@ -64,7 +66,10 @@ withdraws the money to the merchant wallet and returns the result.
 |---|---|---|
 | POST | `/payments` | Create and process a payment |
 | GET | `/payments/{id}` | Get payment (refreshes confirmations) |
-| GET | `/payments` | List recent payments |
+| GET | `/payments` | List recent payments (filters: `status`, `client_id`) |
+| GET | `/payments/summary` | Counters over all payments |
+| GET | `/clients` | Clients with ABC status, wallet and balance |
+| POST | `/clients/{id}/top-up` | Add test BTC to a client wallet (test networks only) |
 | GET | `/health` | Health check |
 | GET | `/docs` | Swagger UI |
 

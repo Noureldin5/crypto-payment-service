@@ -31,7 +31,7 @@ Shop ──POST /payments──▶ Payment Service ──▶ 1. Bitcoin Core: do
 cd crypto-payment-service
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt pytest
-pytest -q            # expect: 27 passed
+pytest -q            # expect: 39 passed
 ```
 
 ## Step 2: Run everything locally with Docker (10 min)
@@ -140,7 +140,7 @@ Free-plan services sleep when idle and wake on the next request; open the URL a 
 ## Step 5: Selenium end-to-end tests (final project)
 
 The Selenium suite drives the dashboard in Chrome and tests the whole **payment sequence flow**:
-success, each failure branch, API key, validation, live refresh, idempotency and counters (11 test cases, 13 runs).
+success, each failure branch, API key, validation, live refresh, idempotency, counters and the client wallets panel (13 test cases, 15 runs).
 
 ```bash
 pip install -r e2e/requirements-e2e.txt        # selenium, pytest, pytest-html, httpx
@@ -157,7 +157,7 @@ Selenium Manager downloads the matching ChromeDriver automatically; you only nee
 e2e/
   conftest.py              driver setup, config, screenshot on failure
   pages/dashboard_page.py  Page Object (all locators + actions)
-  test_payment_flow.py     test cases TC-01 … TC-11
+  test_payment_flow.py     test cases TC-01 … TC-13
 ```
 `pytest` with no path still runs only the fast unit/API tests (`pytest.ini`).
 GitHub Actions runs both on every push (`.github/workflows/tests.yml`).
@@ -168,6 +168,7 @@ GitHub Actions runs both on every push (`.github/workflows/tests.yml`).
 | `WALLET_BACKEND` | `bitcoin` (real Bitcoin Core) or `memory` (fake, no node needed) |
 | `REQUIRED_CONFIRMATIONS` | `1` = PROCESSING then SUCCESS after next block; `0` = SUCCESS immediately |
 | `CALLER_API_KEYS` | which services may call us, `name:key,name:key` |
+| `FAUCET_ENABLED` | `true` (default) shows "Top up 1 BTC" in the dashboard's wallets panel, paid from the regtest `miner` wallet. Set `false` on any real network |
 
 ## Troubleshooting
 | Problem | Fix |
@@ -184,15 +185,16 @@ app/
   web/            index.html (merchant dashboard, plain HTML + JS)
   api/            routes.py, schemas.py         (HTTP layer)
   services/       payment_service.py            (the 4-step flow)
+                  client_service.py             (clients + wallets panel, test top-ups)
   domain/         models.py (Payment + state machine), exceptions.py
-  ports/          wallet.py, client_data.py, repository.py   (interfaces)
+  ports/          wallet.py, client_data.py, repository.py, faucet.py   (interfaces)
   adapters/       wallets/bitcoin_core.py, wallets/in_memory.py,
                   client_data/abc_http.py, persistence/sql_repository.py
   container.py    wiring (dependency injection)
 abc_service/      mock ABC client-data service
 bitcoind/         Bitcoin Core Docker image
 scripts/          seed_regtest.py, demo.sh
-tests/            27 unit/API tests
-e2e/              Selenium UI tests (page object + 13 test runs)
+tests/            39 unit/API tests
+e2e/              Selenium UI tests (page object + 15 test runs)
 docs/             requirements, architecture/SOLID, diagrams
 ```

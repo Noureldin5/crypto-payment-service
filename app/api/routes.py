@@ -3,10 +3,16 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Response, status
 
-from app.api.schemas import CreatePaymentRequest, PaymentResponse, PaymentSummary
-from app.container import get_payment_service, get_settings
-from app.domain.exceptions import PaymentNotFound
+from app.api.schemas import (
+    ClientResponse, ClientsResponse, CreatePaymentRequest, PaymentResponse, PaymentSummary,
+    TopUpRequest,
+)
+from app.container import get_client_service, get_payment_service, get_settings
+from app.domain.exceptions import (
+    ClientServiceUnavailable, ClientWalletNotFound, FaucetDisabled, PaymentNotFound, WalletError,
+)
 from app.domain.models import PaymentStatus
+from app.services.client_service import ClientService
 from app.services.payment_service import PaymentService
 
 router = APIRouter()
@@ -76,3 +82,38 @@ def list_payments(
     """Newest first. Optional filters: `?status=FAILED`, `?client_id=2` (combinable)."""
     payments = service.list_payments(min(limit, 200), status=status, client_id=client_id)
     return [PaymentResponse.from_domain(p) for p in payments]
+
+
+
+# ---------- clients and wallets (dashboard panel) ----------
+
+@router.get("/clients", response_model=ClientsResponse, tags=["clients"])
+def list_clients(
+    _: str = Depends(authenticate_caller),
+    service: ClientService = Depends(get_client_service),
+):
+    """Every ABC client with its status, whether it has a wallet, and the wallet balance."""
+    try:
+        clients = service.list_clients()
+    except ClientServiceUnavailable:
+        raise HTTPException(status_code=503, detail="Client data service unavailable")
+    return ClientsResponse(faucet_enabled=service.faucet_enabled,
+                           clients=[ClientResponse.from_overview(c) for c in clients])
+
+
+@router.post("/clients/{client_id}/top-up", response_model=ClientResponse, tags=["clients"])
+def top_up_client(
+    client_id: str,
+    body: TopUpRequest,
+    _: str = Depends(authenticate_caller),
+    service: ClientService = Depends(get_client_service),
+):
+    """Test networks only: add test BTC to a client's wallet so demos don't run dry."""
+    try:
+        return ClientResponse.from_overview(service.top_up(client_id, body.amount))
+    except FaucetDisabled:
+        raise HTTPException(status_code=403, detail="Top-ups are disabled on this network")
+    except ClientWalletNotFound:
+        raise HTTPException(status_code=404, detail="Client has no wallet")
+    except WalletError as exc:
+        raise HTTPException(status_code=502, detail=f"Wallet error: {exc}")
