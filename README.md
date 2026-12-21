@@ -11,6 +11,7 @@ Shop ──POST /payments──▶ Payment Service ──▶ 1. Bitcoin Core: do
       ◀──── SUCCESS / PROCESSING / FAILED + reason
 ```
 
+- **Demo and defense guide** (what to click, what to say, how to run the tests): [`docs/DEMO.md`](docs/DEMO.md)
 - Requirements: [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md)
 - Architecture, SOLID and defense Q&A: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - **Test strategy:** [`docs/TEST_STRATEGY.md`](docs/TEST_STRATEGY.md) · **Test cases:** [`docs/TEST_CASES.md`](docs/TEST_CASES.md) · **Selenium tests:** [`e2e/`](e2e)
